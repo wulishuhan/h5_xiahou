@@ -1,0 +1,44 @@
+node_modules/
+.tmp*/
+.tmp_video/
+.workbuddy/
+code-fortify-output/
+js/browser-bundle.js.map
+
+# AI 出图原稿（每张 2MB 上下），已压进 assets/img/，不入包也不提交
+vibe_images/
+
+# 微信开发者工具会在根目录生成缓存目录，勿提交
+.DS_Store
+*.log
+
+# 本地配置、依赖工具和缓存
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.npmrc
+project.private.config.json
+/.playwright-cli/
+__pycache__/
+*.blend[0-9]*
+.cache.json
+/grep
+
+# 可由构建脚本生成的文件
+/js/browser-bundle.js
+/siege/play.js
+/siege/烬夜关.html
+/siege/战场图集.html
+
+# 测试截图及录屏。保留游戏使用的三视图和头部设定图
+/*_fix_compare.png
+/siege/*.jpg
+!/siege/*-sheet.jpg
+!/siege/seven-heads.jpg
+/siege/*.mp4
+/siege/.old-motion.js

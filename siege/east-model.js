@@ -1,0 +1,178 @@
+import {jadeSpine} from './wyrm'
+import * as T from 'three'
+// Local +Z is forward. Each articulated group is batched by the lord atlas builder.
+export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,metal,mat}){
+  const pi=Math.PI, sin=Math.sin,cos=Math.cos
+  function joint(parent,x,y,z){
+    const g=new T.Group();parent.add(g);g.position.set(x,y,z);return g
+  }
+  function shell(g,x,y,z,r,h,d,rect){
+    plaque(g,rect,(u,v)=>{
+      const a=u*1.68,k=.8+.2*sin(pi*v)
+      return [x+r*sin(a)*k,y+h*(.5-v),z+d*cos(a)*k]
+    })
+  }
+  function jewel(g,x,y,z,r){
+    ball(g,metal,x,y,z,r*1.4,r*1.4,r)
+    ball(g,light,x,y,z+r*.65,r,r,r*.68,true)
+  }
+  const legs=[],arms=[],tips=[],wings=[];let spine
+  const crab=id===3,bird=id===4
+  if(crab){
+    head.position.set(0,.32,.41)
+    ball(body,dark,0,.14,-.16,1.28,.7,.92)
+    for(let j=0;j<4;j++){
+      const r=1.27-j*.12
+      ball(body,j%2?0x126374:metal,0,.25+j*.16,-.23,r,.3,r*.7)
+    }
+    for(const s of [-1,1]){
+      for(let j=0;j<3;j++){
+        const leg=joint(body,s*.83,0,(j-1)*.56-.15)
+        legs.push(leg)
+        const k=s*(1.02-Math.abs(j-1)*.2)
+        horn(leg,0x116273,[[0,0,0],[k,.26,.13*(j-1)],[k*1.42,-.84,(j-1)*.52]],[.22,.16,.025])
+        ball(leg,metal,k,.24,.13*(j-1),.195,.2,.2)
+        horn(leg,light,[[0,.2,.08],[k,.4,.13*(j-1)],[k*1.37,-.65,(j-1)*.52]],[.032,.045,0],true)
+      }
+      const arm=joint(body,.92*s,.08,.35);arms.push(arm)
+      horn(arm,metal,[[0,0,0],[.62*s,0,.27],[.67*s,.2,.83]],[.25,.23,.3])
+      ball(arm,0x167284,.67*s,.26,.88,.55,.55,.63)
+      shell(arm,.67*s,.28,.9,.56,.8,.65,[94,610,310,321])
+      arc(arm,metal,.67*s,.29,1.22,.434,.033)
+      for(let j=0;j<6;j++){
+        const a=j*pi/3
+        ball(arm,light,.67*s+cos(a)*.43,.29+sin(a)*.43,1.26,.038,.038,.038,true)
+      }
+      const tip=joint(arm,.67*s,.28,1.15);tips.push(tip)
+      for(const k of [-1,1]){
+        const jaw=joint(tip,0,0,0)
+        horn(jaw,metal,[[0,0,0],[s*k*.37,.14,.46],[s*k*.26,.23,1.04],[0,.26,1.33]],[.25,.23,.12,0])
+        horn(jaw,light,[[0,.23,.1],[s*k*.37,.35,.49],[s*k*.28,.31,1.05]],[.04,.07,0],true)
+        for(let j=0;j<3;j++)horn(jaw,0xd6f1da,[[s*k*.29,.12,.5+.18*j],[s*k*.17,.12,.56+.18*j]],[.1,0])
+      }
+      for(let j=0;j<3;j++)horn(body,metal,[[s*(.54+j*.22),.55,-.18],[s*(.86+j*.24),1.15-j*.14,-.45],[s*(1.02+j*.26),1.63-j*.22,-.72]],[.22,.14,0])
+    }
+  }else if(bird){
+    head.position.set(0,1.14,.13);halo.position.set(0,1.28,-.66)
+    arc(halo,metal,0,0,0,1.21,.055);arc(halo,light,0,0,0,1.13,.019,true)
+    for(let j=0;j<24;j++){
+      const a=j*pi/12,r=j%2?1.35:1.53
+      horn(halo,metal,[[cos(a)*1.13,sin(a)*1.13,0],[cos(a)*r,sin(a)*r,0]],[.079,0])
+    }
+    ball(body,dark,0,.22,0,.65,.79,.5)
+    for(let j=0;j<14;j++){
+      const a=j*pi/7
+      plaque(body,[60,651,201,354],(x,v)=>{
+        const r=.47+.46*v,t=a+.246*x
+        return [r*sin(t),.58-1.52*v+.23*x*x,r*cos(t)]
+      },8,9)
+      ball(body,j%3?0x94391e:metal,.67*sin(a),.64-.28*cos(a),.62*cos(a),.14,.14,.14)
+    }
+    for(const s of [-1,1]){
+      const w=joint(body,s*.38,.61,-.49);wings.push(w)
+      for(let j=0;j<12;j++){
+        const y=1.9-j*.24,x=3.08-.11*j
+        const feather=joint(w,0,0,0)
+        horn(feather,j%2?0x24213a:0x131120,[[0,0,0],[s*x*.65,y*.48+.2,-.23],[s*x,y,-.75]],[.15,.24,0],false,.54)
+        horn(feather,j%2?metal:light,[[s*x*.54,y*.36+.2,-.11],[s*x*.84,y*.75,-.41],[s*x,y,-.73]],[.056,.086,0],j%2===0)
+      }
+      const arm=joint(body,s*.59,.53,0);arms.push(arm)
+      horn(arm,0x6f2520,[[0,0,0],[s*.32,-.43,.25],[s*.12,-.58,.76]],[.19,.32,.39])
+      jewel(arm,s*.12,-.58,.78,.183)
+      arc(arm,metal,s*.12,-.58,.958,.24,.021)
+      for(let j=0;j<9;j++){
+        const a=j*2*pi/9
+        ball(arm,0x511d13,s*.12+.236*cos(a),-.58+.236*sin(a),.975,.05,.05,.05)
+      }
+      for(let j=0;j<3;j++)horn(arm,metal,[[s*.12,-.58,.92],[s*(j-1)*.13,-.29,1.11],[s*(j-1)*.09,-.08,1.08]],[.078,.05,0])
+    }
+  }else{
+    head.position.set(0,1.67,.63)
+    spine=jadeSpine(body,head,mat)
+    for(const s of [-1,1]){
+      horn(head,metal,[[s*.46,.39,0],[s*.86,.95,-.3],[s*.72,1.29,-.61],[s*.91,1.56,-.86]],[.16,.13,.08,0])
+      horn(head,metal,[[s*.83,.91,-.3],[s*1.21,1.24,-.57]],[.122,0])
+      for(let j=0;j<19;j++){
+        const k=j/18,bend=.19*sin(j*4.26)
+        const path=[[s*.46,.72-1.28*k,.06],[s*(.75+bend*.52),.72-k*1.22,.02],[s*(.93+bend),.88-1.6*k,-.29],[s*(1.04+bend),1.27-1.85*k,-.63]]
+        horn(head,[0x719882,0xe8dfbe,0xeee9cf,0x889a88][j%4],path,[.081,.114,.082,0])
+      }
+      for(let j=0;j<3;j++)horn(head,0xe8d6a6,[[.24*s,-.31,.73],[s*(.41-j*.1),-.62,.86],[s*(.32-j*.13),-.97-.12*j,.58]],[.06,.048,0])
+      const whisker=joint(head,s*.19,-.19,.91);tips.push(whisker)
+      horn(whisker,0xffffcd,[[0,0,0],[s*.68,.21,.27],[s*1.18,-.42,.24],[s*1.63,-.4,-.24],[s*1.57,-.12,-.3]],[.032,.026,.022,.015,0])
+      const arm=joint(body,s*.27,.73,0);arms.push(arm)
+      for(let k=0;k<3;k++){
+        const ring=joint(arm,s*(.91+.044*k),-.32-.04*k,-.02+k*.105)
+        ring.rotation.y=s*.36
+        arc(ring,metal,0,0,0,.207,.03)
+      }
+      horn(arm,0x13765f,[[0,0,0],[s*.75,-.2,-.41],[s*1.06,-.45,.38]],[.19,.159,.23])
+      for(let j=-1;j<=1;j++)horn(arm,metal,[[s*1.06,-.45,.38],[s*(1.06+.22*j),-.39,.63],[s*(1+.24*j),-.62,.84]],[.11,.08,0])
+    }
+    jewel(head,0,-.76,.78,.17)
+  }
+  ball(head,dark,0,0,-.11,.72,.76,.63)
+  for(const s of [-1,1]){
+    if(crab){
+      horn(head,0x174555,[[.49*s,.32,0],[.96*s,.86,-.1],[1.05*s,1.27,-.27]],[.32,.15,0])
+      horn(head,metal,[[.6*s,.49,.19],[.91*s,.86,.07],[1.05*s,1.27,-.27]],[.09,.067,0])
+      horn(head,0xe7d8b2,[[.49*s,-.13,.48],[.42*s,-.45,.71],[.17*s,-.64,.84]],[.098,.08,0])
+    }else if(bird){
+      for(let j=0;j<4;j++)horn(head,0x282233,[[s*.5,.13-j*.13,0],[s*.77,.19-j*.18,0],[s*.97,.36-j*.25,-.17]],[.2,.14,0])
+      jewel(head,s*.7,.35,.27,.082)
+    }
+    for(let j=0;j<3;j++){
+      const x=.19*j+.11,r=1.33-.16*j
+      horn(head,metal,[[s*x,.52,.12],[s*x*1.27,.97-.14*j,.18],[s*x*1.72,r,.09]],[.16,.084,0])
+    }
+  }
+  const face=crab?[53,132,406,498]:bird?[79,103,354,523]:[72,153,368,518]
+  plaque(head,face,(x,v)=>{
+    const w=(crab?1.1:.79)*(.81+.19*sin(pi*v)-(crab?.11:.38)*v**4)
+    const muzzle=(crab?.17:bird?.54:.65)*Math.exp(-x*x*8-((v-.76)/.22)**2)
+    return [x*w,(crab?.78:1.01)-(crab?1.44:1.8)*v-.29*x*x*(1-v)**5+.19*x*x*v**5,.11+.58*Math.sqrt(1-x*x)+muzzle-.29*(1-v)**6]
+  },40,36)
+  return (t,walking,u,hit,state)=>{
+    const p=state.progress||0,wind=state.casting?sin(u*pi*.5):0,a=state.action?p:0
+    const ease=state.action?sin(pi*a):0,rest=state.exposed?sin(pi*p):0
+    const power=state.casting?wind:state.action?(1-a)**2:0
+    const intro=state.phase==='intro'?sin(pi*p):0,rage=state.enraged?1:0
+    const step=walking?sin(10*t):0,flinch=Math.max(0,hit/.19)
+    const slam=state.move==='breach',dive=state.move==='sunfall',sweep=state.move==='tail'
+    const lift=crab&&slam?2.34*sin(pi*Math.min(1,a/.72)):bird&&dive?2.16*power:0
+    body.position.y=(crab?.91:bird?1.53:1.04)+lift+.07*sin(t*3.7)-.2*rest-(crab?.22:0)*wind
+    body.rotation.set(-.16*flinch+.23*rest+(bird?.41*ease:0),sweep&&state.action?2*pi*a:.11*step,(crab?.058*step:.085*sin(t*2.3)))
+    head.rotation.set((state.phase==='intro'?.02:-.43)+.18*rest-.23*power+.16*ease,.1*sin(t*3),.07*sin(t*2))
+    halo.rotation.z=t*.39+power*.9
+    legs.forEach((leg,j)=>{
+      const beat=t*10+j*2.09+(j<3?0:pi),side=j<3?-1:1
+      leg.rotation.z=side*((walking?.28*Math.max(0,sin(beat)):0)+.27*wind-.22*ease+.045*cos(t*3+j))
+      leg.rotation.y=side*(walking?.35*cos(beat):.12*power)
+    })
+    arms.forEach((arm,j)=>{
+      const s=j?1:-1
+      if(crab){
+        const snap=slam?ease:Math.sin(pi*Math.min(1,a*1.33))
+        arm.rotation.set(-.72*power+.32*snap-.55*intro+.085*sin(3*t+j),s*(.76*power-.68*snap+.08*intro),s*(.11*step+.32*power))
+        tips[j].rotation.x=-.46*power+.55*snap
+        tips[j].children.forEach((jaw,k)=>jaw.rotation.y=s*(k?1:-1)*(.12+.47*power+.18*intro))
+      }else if(bird){
+        arm.rotation.set(-.51-1.89*power+.5*ease,s*(.48*power-.54*ease),s*(.12+.59*power))
+        wings[j].children.forEach((feather,k)=>{
+          feather.rotation.z=s*(.092*sin(t*5-k*.29)+.16*wind*(1-k/6))
+          feather.rotation.y=s*(.14*cos(t*4-k*.33)+.41*ease*k/11)
+        })
+        wings[j].rotation.set(.14*sin(t*4),s*(.33*sin(t*(walking?8:4))-.91*ease),s*(.14*sin(t*4)+.53*power-.44*ease+.24*intro))
+      }else{
+        arm.rotation.x=-.86*power+.28*ease
+        tips[j].rotation.z=s*.19*sin(t*3+j)
+      }
+    })
+
+    if(spine){
+      spine(t,state,wind,ease)
+      head.rotation.y+=.19*sin(t*1.7)*(1-power)
+      if(state.move==='breath')head.rotation.x+=-.32*wind+.44*ease
+    }
+  }
+}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>亡灵杀手 · 李存孝</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #05070d;
+    color: #e9edf7;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    touch-action: none;
+  }
+  /* 横屏游戏：canvas 铺满整个视口，尺寸由 browser.js 按窗口实算 */
+  #wrap {
+    position: relative;
+    width: 100%; height: 100%;
+  }
+  #game {
+    background: #0a0d16;
+    display: block;
+    width: 100%; height: 100%;
+    cursor: crosshair;
+  }
+  #tips {
+    position: fixed; bottom: 4px; left: 0; right: 0;
+    font-size: 11px; color: rgba(125,135,156,0.75);
+    text-align: center; line-height: 1.6;
+    pointer-events: none; z-index: 5;
+    opacity: 1; transition: opacity 0.5s;
+  }
+  #tips.hide { opacity: 0; }
+  #tips b { color: #ffd166; font-weight: 600; }
+  /* 手机竖屏握持时提示旋转：仅触摸设备生效，桌面浏览器不弹 */
+  #rotate {
+    position: fixed; inset: 0; background: #05070d; z-index: 99;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 22px; text-align: center;
+  }
+  @media (orientation: portrait) and (pointer: coarse) {
+    #rotate { display: flex; }
+  }
+  #rotate .phone {
+    width: 46px; height: 78px; border: 3px solid #d9a441; border-radius: 9px;
+    animation: rot 1.8s ease-in-out infinite alternate;
+  }
+  @keyframes rot {
+    0% { transform: rotate(0deg); }
+    55% { transform: rotate(-90deg); }
+    100% { transform: rotate(-90deg); }
+  }
+  #rotate p { color: #e9edf7; font-size: 15px; letter-spacing: 2px; margin: 0; }
+  #rotate small { color: #7d879c; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="375" height="667"></canvas>
+  <div id="tips">
+    点按移动 · 长按蓄力松手旋斩 · 双击翻滚 · 滑动瞬移 · 灵气满时滑动放大招 &nbsp;|&nbsp;
+    键盘：<b>空格</b> 大招 · <b>WASD/方向键</b> 走位 · <b>Esc</b> 暂停 · <b>R</b> 重开 · <b>M</b> 静音
+  </div>
+  <div id="rotate">
+    <div class="phone"></div>
+    <p>请横屏游玩</p>
+    <small>横过来后画面会自动铺满全屏</small>
+  </div>
+</div>
+<script src="js/browser-bundle.js"></script>
+</body>
+</html>

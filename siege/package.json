@@ -1,0 +1,10 @@
+{
+  "scripts": {
+    "build": "esbuild main.js --bundle --loader:.png=dataurl --loader:.mp3=dataurl --minify --loader:.jpg=dataurl --loader:.jpeg=dataurl --loader:.glb=binary --outfile=play.js && node pack.cjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "three": "^0.160.1"
+  }
+}

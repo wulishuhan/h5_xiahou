@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict')
+const fs=require('fs')
+const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('evasion.js','utf8').replace(/import .* from '.\/lords'/,fs.readFileSync('lords.js','utf8').replace("import {portraits,eastArt} from './lord-model'",'')),resolveDir:__dirname},platform:'node',format:'cjs',bundle:true,write:false,loader:{'.png':'empty','.jpg':'empty','.jpeg':'empty','.glb':'empty'}}).outputFiles[0].text
+const lib={}
+new Function('module','require',code)(lib,require)
+const {incoming,warning}=lib.exports
+const p={x:5,z:0}
+const lane={x:0,z:0,dx:1,dz:0,length:10,line:true,r:1,delay:0}
+const s={move:'rush',casting:true,left:.08,areas:[lane]}
+const boss={duel:s,hp:45,boss:true}
+assert.ok(Math.abs(incoming(boss,p)-(.08+.34*(1-Math.sqrt(.5))))<1e-6)
+assert.equal(warning([boss],{x:5,z:2}),null)
+Object.assign(s,{move:'feathers',casting:false,action:true,duration:.88,left:.56})
+assert.ok(Math.abs(incoming(boss,p)-.12)<1e-6)
+s.left=.39;assert.equal(warning([boss],p),null)
+Object.assign(s,{move:'coil',duration:1.08,left:.82,areas:[{x:5,z:0,r:4,inner:2,delay:.42}]})
+assert.equal(warning([boss],p),null)
+assert.ok(Math.abs(incoming(boss,{x:8,z:0})-.16)<1e-6)
+s.scored=true
+assert.equal(incoming(boss,{x:8,z:0}),Infinity)
+console.log('rush, feathers, coil, missed lane and spent strikes OK')

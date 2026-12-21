@@ -1,0 +1,44 @@
+// Deterministic stage selection for headless combat screenshots.
+const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
+const dir='../.tmp_shots/scenery/'
+fs.mkdirSync(dir,{recursive:true})
+const source=fs.readFileSync('main.js','utf8').replaceAll('requestAnimationFrame(frame)','window.ready=true')
+const code=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:source+`
+window.stageView=(n,action)=>{
+ if(mode==='play'){$('pause').click();$('quit').click()}
+ $('start').click()
+ const here=battles[n-1]
+ p.set(here.x-1.2,0,here.z+1)
+ focus.copy(p);wave=n-1;spawn();frame(last+1)
+ if(action==='cleave')charge()
+ for(let i=0;i<320;i++){
+   time+=1/60;tick(1/60)
+   fx.paint(1/60,true,time,p,0,0,null)
+   if(action?move?.name===action&&move.contactFrame:i===52)break
+ }
+ const state=[wave,move?.name,combo,hp]
+ frame(last+1000/30)
+ return state
+}
+`},bundle:true,write:false,loader:{'.glb':'binary','.jpeg':'dataurl','.jpg':'dataurl','.png':'dataurl','.mp3':'dataurl'}}).outputFiles[0].text
+;(async()=>{
+ const b=await chromium.launch({headless:true,channel:'msedge',args:['--enable-unsafe-swiftshader']})
+ try{
+   const p=await b.newPage({viewport:{width:1280,height:720}}),errors=[]
+   p.setDefaultTimeout(90000)
+   p.on('pageerror',e=>errors.push(e.message))
+   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
+   await p.setContent(fs.readFileSync('index.html','utf8').replace('<script defer src="play.js"></script>',''))
+   await p.addScriptTag({content:code})
+   await p.waitForFunction(()=>window.ready)
+   for(const key of process.argv.slice(2)){
+     const [n,action]=key.split('-')
+     const state=await p.evaluate(([n,a])=>stageView(n,a),[+n,action])
+     console.log(key,state)
+     assert.equal(state[0],+n)
+     if(action)assert.equal(state[1],action)
+     await p.screenshot({path:dir+'battle-'+key+'.jpg',quality:96})
+   }
+   assert.deepEqual(errors,[])
+ }finally{await b.close()}
+})()

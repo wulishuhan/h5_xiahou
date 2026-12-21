@@ -1,0 +1,39 @@
+# 朔狼角色设定与头部研究
+
+本组图以 [游戏封面](../ember-title.png) 为身份和画风基准，用内置 imagegen 生成。没有使用旧版模型或截图作为生图参考。原画只展示一个动作角度，背面、下半身及遮挡处为推定设计。各图为绘制参考，发丝与飘带的细部会随角度变化。
+
+## Blender 参考
+
+打开 Shuolang-reference.blend，在相机视图中切换时间线帧。三张图均已内嵌。正面和左脸侧面在同一原点，眼线到下巴统一为 0.4 个场景单位。正面图瞳孔约在第 522 行、下巴第 645 行，左脸侧面对应第 510 和 642 行。头部比例以这两张图为准，斜角用来检查转面。
+
+| 帧 | 对应视角 |
+|---|---|
+|1、2、3|正面、左脸侧面、背面|
+|4、5|左脸斜面、右脸斜面|
+|6、7|右脸侧面、后侧|
+|8、9、10|全身正面、侧面、背面|
+
+Shuolang-head-study.blend 是独立素模。隐藏“参考图”集合可单独检查几何，切至第 1、2 帧可用透视显示模式（Alt+Z）叠看正面与侧面参考。眼睛、发束、发冠、服装与战斗骨骼不属于这版头胚。游戏已接入以此素模为基础的新头部。素模和游戏模型通过 head_surface.py 共享头骨截面，游戏模型由 models/qhero.py 调用 models/qhead.py 生成，随后通过 models/retarget.py -- --chibi 重新绑定。两份 Blender 文件分别是 models/shuolang-q.blend 与 models/shuolang-q-rig.blend。
+
+游戏观将页的头部七视图是 seven-heads.cjs 使用模型实拍的七个角度，全身图和头像由 sheet.cjs 生成。重新导出模型后，在 siege 目录依次执行 node seven-heads.cjs、node sheet.cjs、node seven-test.cjs 和 npm run build。
+
+角色左颊有刀疤，右肩佩戴狼首，正面看刀疤在画面右方，狼首在画面左方。发冠位于红色束带上。斜面图的发缕和飘带有镜像倾向，分缝和束带方向按封面与主正面校准。
+
+## 生成记录
+
+工具为内置 imagegen。第一张使用 ember-title.png。第二、三张依次使用 01-head-orthographic.png 和 ember-title.png。
+
+### 01-head-orthographic.png
+
+Create a landscape, wide 3:1 professional ORTHOGRAPHIC HEAD TURNAROUND for a 3D sculptor. Use the supplied game cover as the sole identity and painting reference. Reconstruct EXACTLY that same original super-deformed chibi Chinese fantasy male warrior's head (the figure on the right). Preserve the cover artist's distinctive brushwork, crisp dark ink tapers and richly hand-painted near-black hair, graphic cel shading with subtle warm fill. High fidelity game character production sheet, no new character design. THREE large equal-size isolated heads in a single aligned row on a blank, flat pale warm grey backdrop. From left to right: EXACT STRAIGHT FRONT looking at us with level eyes and both ears, TRUE 90-degree profile with nose pointing to the LEFT of the page and ONLY one eye visible, and EXACT BACK looking directly away. No three-quarter views. Rotate the same head without tilting; horizontal eye line, brow, chin, crown matching heights in all panels. Show from entire ponytail above to base of neck, slim red scarf band BELOW chin only. All silhouettes fully inside bounds and completely separate. No shoulders, fur, weapon, typography, labels, panels, gradients, diagrams, or scenery.
+Likeness is priority: same broad high domed cranium, compact low-set facial features, broad temples, clearly defined cheeks gently turning in at the low jaw angle into a short small softly pointed chin, tiny stylized nose, fine closed determined frown. Large angular almond amber eyes with small dark pupils and white glints under extremely strong black swept slashing V eyebrows, focused simmering expression. Match the cover's facial proportions, no realistic adult proportions. One fine jagged diagonal crimson scar on his anatomical LEFT cheek (viewer RIGHT in front, visible on the profile facing page LEFT), NO other face marks. Smooth pale warm skin, no beard, no earrings. Preserve specifically his thick, high tied flowing black ponytail, antique gold small pointed ornate hair clasp ABOVE red wrapped cord, two loose red ties, peaked widow hairline, layered black mane with an off-centre large curved bang sweeping from viewer left down between brows and a narrower S lock to viewer right, thin tapered cheek wisps, exposed ears. Hair at rest in gravity, arcing ponytail curves behind and down to nape, do not let it obscure the face. Fine brown-black brushy sheen, no plastic. Ignore cover layout, title, red moon and combat pose.
+
+### 02-head-angles.png
+
+Professional character head turnaround continuation sheet, square composition. Image 1 is the approved orthographic model sheet, Image 2 is the identity and painting style reference from the original game title. Draw the very same chibi warrior head from exactly FOUR NEW camera directions in a perfectly regular TWO BY TWO grid of four equal sized large heads against the same flat pale warm grey as image 1. All four should fill their quadrants and have the same scale, including the complete high ponytail and every ribbon, no overlap. Match the compact broad facial proportions, small chin, severe V eyebrows, amber almond eyes, swept black forelocks, red ties, small filigree antique gold pointed hair crown atop the tied ponytail, tiny red scarf below chin, wispy tapered curls and the very same painted ink finish. No shoulders, no scene, no panels, no lettering, no labels. Level camera, pure rotation of the same head, no wind, no tilt, eyes fixed forward relative to head.
+TOP LEFT: front three-quarter with nose pointing 40 degrees toward PAGE LEFT showing both eyes and the ONE thin red scar on the cheek near us as in the cover. TOP RIGHT: opposing front three-quarter with nose pointing 40 degrees toward PAGE RIGHT showing both eyes, unmarked near cheek, the scar belongs ONLY on the far cheek so barely or not visible. Do not mirror the hair part or the scar. BOTTOM LEFT: exact 90 degree profile with nose pointing to PAGE RIGHT, only one eye and NO cheek scar, this is the opposite of the profile provided in Image 1. BOTTOM RIGHT: 135 degree rear three-quarter showing the back of the head, high falling ponytail and one ear at page left, facing AWAY toward left, a sliver of cheek, no eyes or facial features. Preserve the character design, light direction, head size and hair clasp position across all angles. Beautiful clean production drawings useful to a 3D sculptor.
+
+### 03-body-orthographic.png
+
+Create one professional FULL BODY CHARACTER TURNAROUND reference sheet for Blender modeling. Image 1 is the locked head design and defines exact hair, amber eyes, brows, ear shape, scar placement, jaw silhouette, topknot and gold crown. Image 2 is the original game's cover, the definitive reference for his armor, proportions, facial identity and painted ink style. On a blank flat pale warm grey background, exactly THREE fully visible full body drawings in a wide landscape single aligned row, left to right: front perfectly straight, pure side facing page LEFT, exact rear. Same standing character rotated in place, orthographic level camera, align crown, eyes, shoulders, belt, knees, boot soles. Equal spacing and same scale. No overlap. Leave margins around full ponytail, hair ribbons and boots. Neutral relaxed low A stance feet apart, hands open and slightly away from thighs and visible. NO weapon, no effects, no text, labels, layout decoration or scenery.
+Preserve the heroic compact chibi silhouette in these original artworks, huge expressive head and short powerful body: from top of hair including ponytail to chin is 40 percent of his entire height! Deep black layered hair, peaked small antique gold filigree clasp at base of tall arcing ponytail, red rope with two short flowing red silk ties, stern brows, brilliant amber eyes, diagonal small jagged red scar on his anatomical LEFT cheek only, closed frown, red embroidered scarf resting just below chin with two loose tails swept gently to one side. On his RIGHT shoulder only (page LEFT of front view, page RIGHT of back view) a single ornate snarling silver wolf head with orange eyes over dark aged golden pauldron, thick offwhite wolf fur mantle sweeping down his RIGHT back, the other shoulder has plain dark lamellar plates and no animal head. Match original antique engraved gold and charcoal lamellar Chinese armor, ivory cloth at elbows, red braided bindings, ornate dark forearm vambraces, visible bare hands. Continue with broad engraved belt, split thigh length layered lamellar skirt, deep charcoal trousers, armored shins and black boots with brass toes, small red tassels. Preserve fine clean tapering ink contours, luxurious hand painted cel tonal grouping, intricate armor ornament, restrained ink black, muted warm grey, aged gold, crimson. Match character exactly across views.

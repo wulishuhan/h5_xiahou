@@ -1,0 +1,36 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "libVersion": "3.0.0",
+  "gameRoot": "./",
+  "miniprogramRoot": "./",
+  "projectname": "undead-slayer-xiahoudun",
+  "description": "亡灵杀手·夏侯惇 复刻版（微信小游戏）",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "postcss": false,
+    "minified": false,
+    "newFolder": false,
+    "uploadWithSourceMap": true,
+    "uglifyFileName": false,
+    "coverView": false,
+    "showShadowRootInWxmlPanel": false
+  },
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "siege" },
+      { "type": "folder", "value": "siege" },
+      { "type": "folder", "value": "node_modules" },
+      { "type": "folder", "value": "test" },
+      { "type": "file", "value": "build.js" },
+      { "type": "file", "value": "index.html" },
+      { "type": "file", "value": "package.json" },
+      { "type": "file", "value": "package-lock.json" },
+      { "type": "file", "value": "README.md" },
+      { "type": "glob", "value": "js/browser-bundle.js" },
+      { "type": "glob", "value": ".tmp*" },
+      { "type": "folder", "value": "vibe_images" }
+    ]
+  }
+}

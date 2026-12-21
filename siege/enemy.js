@@ -1,0 +1,192 @@
+import {prepareArmour} from './general'
+// One shared vertex-coloured geometry per articulated part and enemy class.
+const cache = new Map()
+
+function sculpt(T, type) {
+  const king = type === 'boss', swift = type === 'runner'
+  const iron = king ? 0x47346b : swift ? 0x30505a : 0x364056
+  const trim = king ? 0xffbe57 : swift ? 0x96cfc4 : 0xb79358
+  const dark = 0x151529, cloth = king ? 0x841552 : swift ? 0x117069 : 0x772c38
+  const steel = 0xbcd7e2, bone = 0x97b5ae, jade = 0x42ffca
+  const parts = {}
+  let xyz = [], rgb = []
+  function part(name) {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    g.computeVertexNormals()
+    parts[name] = g
+    xyz = []; rgb = []
+  }
+  function shape(g,c,x,y,z,rz=0,rx=0) {
+    g.rotateX(rx).rotateZ(rz).translate(x,y,z)
+    const col = new T.Color(c)
+    const a = g.attributes.position
+    for(let i=0; i<(g.index?.count ?? a.count); i++){
+      const j = g.index ? g.index.getX(i) : i
+      xyz.push(a.getX(j),a.getY(j),a.getZ(j))
+      rgb.push(col.r,col.g,col.b)
+    }
+  }
+  const box = (c,x,y,z,w,h,d,...r)=>shape(new T.BoxGeometry(w,h,d),c,x,y,z,...r)
+  const ring = (c,x,y,z,t,b,h,...r)=>shape(new T.CylinderGeometry(t,b,h,8).scale(1,1,.79),c,x,y,z,...r)
+  const gem = (c,x,y,z,w,h,d)=>shape(new T.OctahedronGeometry().scale(w,h,d),c,x,y,z)
+  ring(dark,0,.99,0,.32,.23,.64)
+  ring(cloth,0,.68,0,.22,.36,.37)
+  for(let j=0;j<3;j++){
+    const r = .27+j*.038
+    ring(iron,0,.93+j*.133,0,r,r+.025,.14)
+    ring(trim,0,.87+j*.133,0,r+.026,r+.026,.023)
+    for(const s of [-1,1]) box(iron,.153*s,.76-j*.09,.21,.26,.114,.064,.13*s)
+  }
+  ring(dark,0,.845,0,.302,.302,.104)
+  gem(trim,0,.84,.25,.106,.112,.05)
+  gem(jade,0,.84,.29,.043,.065,.032)
+  ring(cloth,0,1.34,0,.26,.35,.17)
+  for(const s of [-1,1]){
+    box(trim,.14*s,1.205,.239,.323,.038,.059,s*.48)
+    box(cloth,s*.148,.97,-.244,.27,.9,.05,s*.1,.32)
+    if(king) box(trim,s*.298,.99,-.24,.032,.93,.06,s*.1,.32)
+  }
+  const crown=xyz.length
+  function fitHead(from){
+    const wide=king?1.13:swift?1.21:1.24
+    for(let i=from;i<xyz.length;i+=3){
+      xyz[i]*=wide
+      xyz[i+1]=1.56+(xyz[i+1]-1.56)*1.13
+      xyz[i+2]*=wide
+    }
+  }
+  ring(dark,0,1.579,0,.257,.2,.38)
+  ring(iron,0,1.78,0,.142,.32,.237)
+  ring(trim,0,1.676,0,.32,.333,.041)
+  ring(trim,0,1.91,0,.067,.114,.068)
+  gem(cloth,0,1.933,-.075,.086,.08,.178)
+  gem(trim,0,1.728,.243,.067,.139,.04)
+  gem(bone,0,1.49,.174,.173,.121,.066)
+  for(const s of [-1,1]){
+    box(iron,s*.218,1.522,.037,.102,.272,.286,.21*s)
+    box(dark,s*.055,1.438,.194,.02,.071,.024)
+    box(trim,s*.106,1.641,.211,.174,.029,.041,s*.26)
+    gem(iron,s*.156,1.489,.185,.071,.129,.041)
+    gem(trim,s*.179,1.489,.212,.019,.046,.013)
+    gem(trim,s*.142,1.754,.203,.029,.052,.017)
+    if(king){
+      ring(trim,s*.332,1.802,0,.062,.107,.343,-s*1.03)
+      ring(trim,s*.49,1.986,0,0,.064,.259,-s*.24)
+      gem(iron,s*.39,1.246,-.19,.241,.29,.191)
+    } else if(swift) {
+      box(cloth,s*.13,1.45,-.384,.093,.053,.567,s*.35,-.39)
+    }
+  }
+  // Broken crests and cloth streamers distinguish the three silhouettes.
+  if(king){
+    for(const s of [-1,1]){
+      for(let i=0;i<4;i++){
+        box(i%2?trim:cloth,s*(.12+i*.04),1.1,-.34-i*.06,.16,.32,.67,-s*.21,-.66)
+        ring(trim,s*(.25+i*.035),1.94-i*.082,-.18,.024,.097,.37,-s*.68,.39)
+      }
+      box(trim,.25*s,1.33,.24,.24,.065,.08,s*.49)
+    }
+    gem(0xff397d,0,1.82,.21,.052,.102,.085)
+  }else if(swift){
+    for(let j=0;j<4;j++)box(cloth,(j-1.5)*.095,1.73,-.35-j*.065,.081,.076,.82,.23,-.33)
+  }else{
+    ring(trim,0,1.92,0,.084,.12,.11)
+    for(let i=0;i<6;i++)gem(i<2?0xd3472f:cloth,.02*i,2.01+.093*Math.sin(i*.62),-.071*i,.082,.119,.118)
+  }
+  fitHead(crown)
+  part('body')
+  for(const s of [-1,1]){
+    box(jade,.099*s,1.589,.223,.143,.052,.042,s*.26)
+    gem(0xe5fffd,.088*s,1.589,.25,.025,.021,.009)
+  }
+  fitHead(0)
+  part('eyes')
+  ring(dark,0,-.233,0,.118,.092,.466)
+  ring(iron,0,-.46,0,.121,.101,.261)
+  ring(trim,0,-.366,0,.126,.126,.035)
+  box(dark,0,-.59,.05,.239,.149,.328)
+  box(iron,0,-.584,.167,.246,.093,.143)
+  box(trim,0,-.608,.222,.247,.025,.043)
+  part('leg')
+  for(const s of [-1,1]){
+    ring(dark,0,-.24,.04,.111,.081,.491,0,-.18)
+    for(let j=0;j<(swift?1:3);j++){
+      ring(iron,s*j*.018,-.082*j,0,.133,.204,.129,s*.29)
+      ring(trim,s*j*.018,-.082*j-.048,0,.198,.201,.023,s*.29)
+    }
+    if(king) ring(trim,s*.12,.13,0,0,.092,.324,-s*.6)
+    ring(iron,0,-.36,.122,.113,.094,.204,0,-.51)
+    gem(bone,0,-.483,.19,.116,.13,.13)
+    if(s===-1 || swift){
+      const len = king ? 1.26 : swift ? .53 : .86
+      box(trim,0,-.48,.22,.073,.073,.597)
+      box(trim,0,-.48,.448,.088,.336,.083)
+      box(steel,0,-.48,.45+len*.4,.071,.177,len*.81)
+      box(king?0xff69ef:iron,0,-.43,.45+len*.4,.077,.056,len*.81)
+      gem(steel,0,-.48,.45+len*.8,.046,.091,len*.21)
+      if(king){
+        for(let j=0;j<4;j++)gem(trim,0,-.392,.57+j*.19,.057,.118,.081)
+        box(0xcb40aa,0,-.5,1.05,.08,.055,1.15)
+      }
+    } else {
+      ring(iron,0,-.373,.313,.311,.31,.104,0,Math.PI/2)
+      ring(trim,0,-.373,.367,.26,.26,.028,0,Math.PI/2)
+      gem(iron,0,-.373,.388,.224,.244,.093)
+      for(let i=0;i<8;i++)gem(trim,Math.sin(i*.785)*.22,-.373+Math.cos(i*.785)*.22,.416,.031,.031,.029)
+      gem(king?0xff3f94:jade,0,-.373,.473,.063,.083,.044)
+    }
+    part(s===-1?'right':'left')
+  }
+  return parts
+}
+
+export function enemy(T,type='grunt') {
+  if(!cache.has(type)) cache.set(type,sculpt(T,type))
+  const geo = cache.get(type)
+  const root = new T.Group(), torso = new T.Group()
+  const king = type==='boss', swift = type==='runner'
+  const size = king?1.42:swift?.75:.85
+  root.scale.set(size*(king?1.23:swift?.88:1),size,size)
+  const torsoPivot=new T.Group()
+  root.add(torsoPivot);torsoPivot.add(torso)
+  torso.position.y=-.86;torsoPivot.position.y=.86
+  const mat = new T.MeshStandardMaterial({vertexColors:true,roughness:.66,metalness:.23})
+  function add(parent,key,x=0,y=0) {
+    const mesh = new T.Mesh(geo[key],key==='eyes'?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}):mat)
+    mesh.position.set(x,y,0)
+    parent.add(mesh)
+    return mesh
+  }
+  add(torso,'body'); add(torso,'eyes')
+  const arms = [add(torso,'right',-.409,1.249),add(torso,'left',.409,1.249)]
+  const legs = [add(root,'leg',-.154,.665),add(root,'leg',.154,.665)]
+  const ink=prepareArmour(T,null,root,{enemy:true})
+  const offset = Math.random()*6.28
+  let recovery=0,clock=0
+  root.userData.animate = (time,moving,attack,hit=0,air=0)=>{
+    const dt=Math.min(.055,Math.abs(time-clock));clock=time
+    const phase=time*(swift?16:king?8:11.4)+offset
+    const step=moving?Math.sin(phase)*.66:0
+    if(attack>0)recovery=1
+    else recovery=Math.max(0,recovery-dt*4.8)
+    const lift=attack?Math.min(1,attack*2.6):0
+    const cut=attack?Math.max(0,(attack-.76)/.24):recovery
+    const recoil=Math.min(1,Math.max(0,hit/.19)),up=air>0?Math.sin(air*Math.PI/.62):0
+    torsoPivot.position.y=.86+(moving?Math.abs(step)*.095:.022*Math.sin(time*3+offset))+up*1.39-.123*lift
+    const side=root.userData.struck||1
+    torsoPivot.rotation.set((swift?.28:.12)+.24*cut-.18*lift-.47*recoil-.74*up,
+        -lift*.77+cut*1.31+step*.25+side*.43*recoil,.14*step+side*.28*recoil+.21*up,'YXZ')
+    arms[0].rotation.set(-.21+step*.68-lift*1.92+cut*(lift*1.29-.22)-.52*recoil,-.25-.66*lift+1.39*cut,-.29*lift-.29*up,'YXZ')
+    arms[1].rotation.set(-.43-step*.58+cut*.79-.22*lift-.91*up,swift?-cut*.6:-.18,.21*lift+.56*recoil)
+    for(let i=0;i<2;i++){
+      const s=i===0?1:-1,leg=legs[i]
+      leg.rotation.set(step*s-.17*lift*s-.8*up,0,-s*(.1+.12*lift))
+      leg.position.y=.665+1.39*up+(moving?.12*Math.max(0,Math.cos(phase)*s):0)
+    }
+    ink.animate(time,0,recoil*recoil*.54)
+  }
+  root.userData.animate(0,false,0)
+  return root
+}
