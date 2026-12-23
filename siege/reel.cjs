@@ -1,6 +1,7 @@
 // Test the real input handlers against a fixed clock. No test hooks in the build.
 const {chromium}=require('playwright-core')
 const fs=require('fs'),assert=require('node:assert/strict')
+const combo=process.argv.includes('--combo'),fps=combo?30:24
 const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('main.js','utf8')
  .replace("import {soundEngine} from './sound'",()=>fs.readFileSync('sound.js','utf8')
   .replace('new AudioContext()', 'new OfflineAudioContext(1,48000*26,48000);window.offline=audio')
@@ -8,6 +9,16 @@ const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('main.j
   .replaceAll('audio.currentTime','(last/1000)').replace('n.start()','n.start(last/1000)'))
  .replaceAll('requestAnimationFrame(frame)','window.ready=true')+`
 window.advanceReel=(i)=>{
+  if(${combo}){
+    if(i===0){
+      const here=battles[7]
+      p.set(here.x-1.2,0,here.z+1);focus.copy(p);wave=7;spawn()
+    }
+    if(i===21)charge()
+    if(link>.33&&link<.44)follow()
+    frame(last+1000/30)
+    return [mode,wave,kills,move?.name,combo]
+  }
   for(let j=0;j<2;j++){
     if(mode!=='play')break
     if(!target&&foes.length&&!move)target=closest()
@@ -26,6 +37,7 @@ window.advanceReel=(i)=>{
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
   try{
     const page=await browser.newPage({viewport:{width:960,height:540}})
+    page.setDefaultTimeout(120000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -37,11 +49,15 @@ window.advanceReel=(i)=>{
 
     const cp=require('node:child_process')
     const path=cp.execFileSync('python',['-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'],{encoding:'utf8'}).trim()
-    const file=cp.spawn(path,['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate','24','-vcodec','mjpeg','-i','pipe:0','-an','-pix_fmt','yuv420p','-c:v','libx264','-crf','17','-preset','veryfast','-movflags','+faststart','../.tmp_shots/reel-silent.mp4'],{windowsHide:true,stdio:['pipe','ignore','inherit']})
+    const file=cp.spawn(path,['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-an','-pix_fmt','yuv420p','-c:v','libx264','-crf','17','-preset','veryfast','-movflags','+faststart','../.tmp_shots/reel-silent.mp4'],{windowsHide:true,stdio:['pipe','ignore','inherit']})
     const finished=new Promise((ok,no)=>file.once('close',n=>n?no(Error('ffmpeg '+n)):ok()))
-    for(let i=0;i<520;i++){
-      const [mode,wave,kills]=await page.evaluate(i=>advanceReel(i),i)
+    for(let i=0;i<(combo?120:520);i++){
+      const [mode,wave,kills,action,chain]=await page.evaluate(i=>advanceReel(i),i)
       const shot=await page.screenshot({type:'jpeg',quality:94})
+      if(combo&&i%2===0){
+        console.log(i,action,chain)
+        fs.writeFileSync('../.tmp_shots/strike-'+i+'.jpg',shot)
+      }
       if(i%48===0){console.log(i,wave,kills);fs.writeFileSync('../.tmp_shots/reel'+i+'.jpg',shot)}
       if(!file.stdin.write(shot))await new Promise(ok=>file.stdin.once('drain',ok))
       if(mode==='end'||wave===3&&kills>=24)break
@@ -57,7 +73,7 @@ window.advanceReel=(i)=>{
     const audio=Buffer.from(raw,'base64')
     assert.ok(audio.some(v=>v!==0))
     fs.writeFileSync('../.tmp_shots/game-audio.f32',audio)
-    cp.execFileSync(path,['-hide_banner','-loglevel','error','-y','-i','../.tmp_shots/reel-silent.mp4','-f','f32le','-ar','48000','-ac','1','-i','../.tmp_shots/game-audio.f32','-shortest','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart','snowpass.mp4'],{windowsHide:true})
+    cp.execFileSync(path,['-hide_banner','-loglevel','error','-y','-i','../.tmp_shots/reel-silent.mp4','-f','f32le','-ar','48000','-ac','1','-i','../.tmp_shots/game-audio.f32','-shortest','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart',combo?'combo.mp4':'snowpass.mp4'],{windowsHide:true})
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 })()

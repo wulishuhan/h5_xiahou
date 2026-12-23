@@ -104,7 +104,7 @@ const routes=campaign($,index=>{
   mode='intro';$('start').click()
 })
 const danger=weather(world,fx,tone,takeHit)
-let pending=-1,challenge=-1,launchDuel=-1
+let pending=-1,challenge=-1,launchDuel=-1,arrivalDelay=0
 let objective=null,routeActive=false,settle=0,flinch=0,foot=0,zoomKick=0,finish=0
 function retire(f){
   if(f.boss)clearLord(f)
@@ -149,7 +149,7 @@ Promise.all([bytes,fieldBytes,reaverBytes].map(b=>loader.parseAsync(b.buffer,'')
     weapon.visible=mode!=='inspect'||$('toggleBlade').getAttribute('aria-pressed')==='true'
     full.scene.visible=!animated
     lite.scene.visible=animated
-    const name=action?.name,t=action?clamp(action.t/action.duration,0,1):0
+    const name=action?.name,t=action?clamp(action.phase??action.t/action.duration,0,1):0
     rootMotion(gimbal,name,action?.contactFrame?contacts[name]??t:t)
     ink.animate(time,name==='drive'?1.7:speed?1:0,hit?Math.max(0,.53-hit.u*2.3):0)
     if(animated){
@@ -352,6 +352,7 @@ function spawn(){
   announce(here.number+' · '+here.title+(wave>4?'　'+here.tip:''))
   tone(110,.55)
   pending=here.boss
+  arrivalDelay=0
   const total=here.units-(pending>=0?1:0)
   reserves=wave>=5?Math.floor(total/2):0
   deploy(here,total-reserves,false)
@@ -693,6 +694,9 @@ function advance(dt){
     }
   }
   const at=contacts[name]||.31
+  // Spread sub-frame overshoot over recovery, keeping the contact pose continuous.
+  if(!m.fired&&u>=at&&u<1)m.overrun=u-at
+  m.phase=m.overrun?u-m.overrun*(1-u)/(1-at-m.overrun):u
   if(basics.includes(name)||m.ex){
     const shift=easeInOut((u-at+.206)/.296)
     if(!m.stride){
@@ -831,7 +835,11 @@ function skipArrival(){
 function tick(dt){
   shake=Math.max(0,shake-dt*1.13)
   zoomKick*=Math.exp(-dt*9)
-  if(freeze>0){freeze-=dt;return}
+  if(freeze>0){
+    const held=Math.min(dt,freeze)
+    freeze-=held
+    dt-=held*.74
+  }
   if(counter){
     counter.left-=dt
     if(counter.left<=0||!counterTarget())counter=null
@@ -839,7 +847,10 @@ function tick(dt){
   aftermath(dt)
   tale.tick(dt);guardWait=Math.max(0,guardWait-dt);leapWait=Math.max(0,leapWait-dt)
   immune-=dt;chain-=dt;notice-=dt;flinch-=dt
-  if(chain<=0)combo=step=0
+  if(chain<=0){
+    combo=0
+    if(!move||!basics.includes(move.name))step=0
+  }
   if(link>0&&(link-=dt)<=0)stage=0
   if(!wave&&(next-=dt)<=0)spawn()
   if(objective){
@@ -974,7 +985,12 @@ function tick(dt){
     if(reserves){
       announce('伏兵 · '+battles[wave-1].tip,1.15)
       deploy(battles[wave-1],reserves,true);reserves=0
-    }else if(pending>=0)spawnLord(pending)
+    }else if(pending>=0){
+      // Let the killing stroke, debris and knockback finish before the close-up.
+      if(!arrivalDelay)arrivalDelay=Math.min(.74,Math.max(.48,(move?.duration||0)-(move?.t||0)+.08))
+      arrivalDelay-=dt
+      if(arrivalDelay<=0)spawnLord(pending)
+    }
     else if(challenge>=0)finish=1.06
     else if(wave<battles.length){
       if(hp>0){routes.win(wave-1);if(wave>1)tale.show(wave-1,4.7)}
@@ -1153,12 +1169,14 @@ function frame(ms){
   const dt=Math.min(.05,(ms-last)/1000);last=ms
   if(mode!=='intro'&&mode!=='pause'&&$('folio').hidden){
     const simDt=mode==='play'&&counter?dt*.42:dt
-    time+=simDt
     if(mode==='play'){
       // Keep the through-cut and its ribbon in sync on slower displays.
       const steps=Math.ceil(dt*60-.00001)||1
-      for(let i=0;i<steps&&mode==='play';i++)tick(simDt/steps)
-    }
+      for(let i=0;i<steps&&mode==='play';i++){
+        time+=simDt/steps
+        tick(simDt/steps)
+      }
+    }else time+=simDt
     const playing=mode==='play'
     const actor=playing&&foes[0]?.duel?.phase==='intro'?foes[0]:null
     hero.visible=!actor

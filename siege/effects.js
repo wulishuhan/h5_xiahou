@@ -75,14 +75,42 @@ export function effects(scene,camera,canvas){
   grad.addColorStop(0,'#fff');grad.addColorStop(.13,'#ffe9aaee')
   grad.addColorStop(.36,'#ff9a3880');grad.addColorStop(1,'#ff571000')
   brush.fillStyle=grad;brush.fillRect(0,0,96,96)
+  // Bake soft plumes and hot streaks once per palette, not once per spark.
+  const atlas=new Map()
+  function sprite(color,dust){
+    const key=color+(dust?'cloud':'metal')
+    if(atlas.has(key))return atlas.get(key)
+    const tile=document.createElement('canvas')
+    tile.width=96;tile.height=dust?96:28
+    const c=tile.getContext('2d')
+    if(dust){
+      for(let j=0;j<9;j++){
+        const x=48+Math.sin(j*2.4)*21,y=48+Math.cos(j*2.4)*16
+        const g=c.createRadialGradient(x,y,0,x,y,21+4*Math.cos(j))
+        g.addColorStop(0,color+'b0');g.addColorStop(1,color+'00')
+        c.fillStyle=g;c.fillRect(0,0,96,96)
+      }
+    }else{
+      const g=c.createLinearGradient(0,0,96,0)
+      g.addColorStop(0,color+'00');g.addColorStop(.54,color+'ac')
+      g.addColorStop(.82,color);g.addColorStop(1,'#fffad8')
+      c.fillStyle=g;c.shadowColor=color;c.shadowBlur=7
+      c.beginPath();c.moveTo(0,14);c.lineTo(77,8);c.lineTo(95,14);c.lineTo(77,20);c.fill()
+      c.shadowBlur=0;c.fillStyle='#fffce3'
+      c.beginPath();c.moveTo(34,14);c.lineTo(79,11);c.lineTo(94,14);c.lineTo(79,17);c.fill()
+    }
+    atlas.set(key,tile)
+    return tile
+  }
   function eject(pos,kind,color,n,dir,heavy){
     const angle=dir?Math.atan2(dir.x,dir.z):0
     for(let i=0;i<n;i++){
       const dusty=kind==='dust',chip=kind==='chip'
-      const a=angle+(Math.random()-.5)*(dir&&i%3?2.1:TAU)
-      const v=(.23+Math.random())*(heavy?13:8)*(dusty?.39:chip?.6:1)
+      const spray=dir&&!dusty&&!chip&&i%4!==0
+      const a=angle+(Math.random()-.5)*(spray?1.42:TAU)
+      const v=(.29+Math.random())*(heavy?14:9)*(dusty?.39:chip?.6:spray?1.32:.86)
       const at=pos.clone();at.y+=dusty||chip?.09:.88+Math.random()*.24
-      bits.push({kind,at,color,x:Math.sin(a)*v,z:Math.cos(a)*v,y:(Math.random()-.1)*(dusty?1.6:chip?6:10),
+      bits.push({kind,at,color,x:Math.sin(a)*v,z:Math.cos(a)*v,y:(Math.random()-.17)*(dusty?1.6:chip?6:8),
         drag:dusty?3:chip?2:5,t:0,d:(dusty?.41:chip?.39:.18)+Math.random()*(dusty?.39:.27),size:Math.random()+.52,rot:a})
     }
     if(bits.length>560)bits.splice(0,bits.length-560)
@@ -98,9 +126,15 @@ export function effects(scene,camera,canvas){
       const slash=swing==='cleave'||swing==='vault'||swing==='rise'?1.29:swing==='back'||swing==='riposte'?.69:-.29
       bits.push({kind:'cutline',at:at.clone(),t:0,d:hard?.224:.17,rot:slash,color:tint,size:hard?1.28:.88})
     }
-    bits.push({kind:'burst',at,t:0,d:hard?.158:.109,size:(secondary?.64:1)*(hard?1.13:.73),rot:(Math.random()-.5)*1.2,color:tint})
-    eject(pos,'hot',tint,secondary?7:hard?22:13,dir,hard)
-    if(hard){eject(pos,'chip','#433549',9,dir,true);dust(pos,7,dir)}
+    bits.push({kind:'burst',at,t:0,d:hard?.142:.1,size:(secondary?.5:1)*(hard?1:.72),rot:(Math.random()-.5)*1.2,color:tint})
+    if(hard&&!secondary)bits.push({kind:'shock',at:at.clone(),t:0,d:.245,color:tint,rot:Math.random()*TAU})
+    const spray=dir.clone()
+    if(swing==='cut'||swing==='back'||swing==='riposte'){
+      const side=swing==='cut'?1:-1
+      spray.set(dir.x+.88*side*dir.z,0,dir.z-.88*side*dir.x)
+    }
+    eject(pos,'hot',tint,secondary?5:hard?25:16,spray,hard)
+    if(hard){eject(pos,'chip','#433549',secondary?2:8,dir,true);dust(pos,secondary?2:7,dir)}
   }
   function fracture(pos,rad=2.5){
     for(let i=0;i<10;i++){
@@ -128,6 +162,17 @@ export function effects(scene,camera,canvas){
         continue
       }
       let [x,y]=project(b.at)
+      if(b.kind==='shock'){
+        ctx.save();ctx.translate(x,y);ctx.rotate(b.rot+u*.45)
+        ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.82*(1-u)**1.65
+        const r=20+80*(1-(1-u)**3)
+        for(let j=0;j<7;j++){
+          ctx.rotate(TAU/7);ctx.strokeStyle=j%3?b.color:'#fff6da'
+          ctx.lineWidth=(1-u)*(j%2?1.3:3.2);ctx.beginPath()
+          ctx.arc(0,0,r+(j%3)*5,0,.24+.22*(j%3));ctx.stroke()
+        }
+        ctx.restore();continue
+      }
       if(b.kind==='cutline'){
         ctx.save();ctx.translate(x,y);ctx.rotate(b.rot)
         ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-u)**1.35
@@ -143,10 +188,10 @@ export function effects(scene,camera,canvas){
       if(b.kind==='burst'){
         ctx.save();ctx.translate(x,y);ctx.rotate(b.rot);ctx.scale(b.size,b.size)
         ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-u)**1.4
-        ctx.drawImage(glow,-82,-82,164,164)
-        for(let j=0;j<4;j++){
-          const len=(j%2?40:93)*(.45+u)
-          ctx.rotate(Math.PI*.5);ctx.fillStyle=j%2?b.color:'#fff8dd'
+        ctx.drawImage(glow,-68,-68,136,136)
+        for(let j=0;j<3;j++){
+          const len=(j?39:86)*(.45+u)
+          ctx.rotate(Math.PI/3);ctx.fillStyle=j?b.color:'#fff8dd'
           ctx.beginPath();ctx.moveTo(-len,0);ctx.lineTo(0,5*(1-u));ctx.lineTo(len,0);ctx.lineTo(0,-5*(1-u));ctx.fill()
         }
         ctx.restore();continue
@@ -158,20 +203,18 @@ export function effects(scene,camera,canvas){
       const [nx,ny]=project(b.at)
       ctx.save();ctx.translate(nx,ny);ctx.globalAlpha=1-u*u
       if(b.kind==='dust'){
-        const r=b.size*(6+u*21)
-        ctx.globalAlpha=.24*(1-u);ctx.fillStyle=b.color;ctx.scale(1,.53)
-        ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill()
+        const r=b.size*(13+u*33)
+        ctx.globalAlpha=.34*(1-u)**1.45;ctx.scale(1,.61);ctx.rotate(b.rot+b.t*.74)
+        ctx.drawImage(sprite(b.color,true),-r,-r,2*r,2*r)
       }else if(b.kind==='chip'){
         ctx.rotate(b.rot+b.t*11);ctx.scale(b.size,b.size)
         ctx.fillStyle=b.color;ctx.beginPath();ctx.moveTo(-2,4);ctx.lineTo(-4,-2);ctx.lineTo(4,-4);ctx.lineTo(2,2);ctx.fill()
         ctx.fillStyle='#c4dfec';ctx.fillRect(-3,-3,6,1.7)
       }else{
-        const l=Math.min(44,Math.max(2,Math.hypot(nx-x,ny-y)*.029/Math.max(dt,.003)))
+        const l=Math.min(56,Math.max(5,Math.hypot(nx-x,ny-y)*.046/Math.max(dt,.003)))
         ctx.rotate(Math.atan2(ny-y,nx-x));ctx.globalCompositeOperation='lighter'
         ctx.scale(1,b.size*(1-.76*u))
-        ctx.drawImage(glow,-l,-4,l+6,8)
-        ctx.fillStyle=b.color;ctx.beginPath();ctx.moveTo(3,0);ctx.lineTo(-2,1.55);ctx.lineTo(-l,0);ctx.lineTo(-2,-1.55);ctx.fill()
-        ctx.fillStyle='#fff9dc';ctx.fillRect(-3,-.77,4,1.54)
+        ctx.drawImage(sprite(b.color,false),-l,-6,l+6,12)
       }
       ctx.restore()
     }

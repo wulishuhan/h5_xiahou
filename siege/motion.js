@@ -19,7 +19,16 @@ const moves={
 }
 function sample(keys,u){
   for(let i=2;i<keys.length;i+=2){
-    if(u<=keys[i])return MathUtils.lerp(keys[i-1],keys[i+1],(u-keys[i-2])/(keys[i]-keys[i-2]))
+    if(u<=keys[i]){
+      // Monotone cubic interpolation avoids velocity jumps at the pose keys.
+      const span=keys[i]-keys[i-2],t=(u-keys[i-2])/span
+      const a=keys[i-1],b=keys[i+1],s=(b-a)/span
+      const prev=i>2?(a-keys[i-3])/(keys[i-2]-keys[i-4]):s
+      const next=i+2<keys.length?(keys[i+3]-b)/(keys[i+2]-keys[i]):s
+      const left=prev*s>0?2*prev*s/(prev+s):0
+      const right=next*s>0?2*next*s/(next+s):0
+      return a+(b-a)*t*t*(3-2*t)+span*t*(1-t)*((1-t)*left-t*right)
+    }
   }
   return keys[keys.length-1]
 }
@@ -84,7 +93,7 @@ export function bindMotion({scene,animations}){
       }else setPose('Idle_A',breath,dt,.118)
       return
     }
-    const name=move.name,u=move.contactFrame?contacts[name]??.31:Math.min(1,move.t/move.duration)
+    const name=move.name,u=move.contactFrame?contacts[name]??.31:Math.min(1,move.phase??move.t/move.duration)
     if(name==='spin'){
       // Match the opening direction to the backhand and settle in guard.
       const turns=sample([0,.085,.16,.218,.31,.52,contacts.spin,.944,.57,1.075,.78,1.123,1,1.14],u)
@@ -97,8 +106,8 @@ export function bindMotion({scene,animations}){
       const [clip,start,wind,contact,follow,end]=moves[name],at=contacts[name]??.31
       // Load the shoulder, accelerate through contact, then allow the wrist to settle.
       const sweep=name==='cut'||name==='back'||name==='riposte'
-      const frame=sweep?sample([0,start,at*.52,wind,at*.71,wind+.19*(contact-wind),
-        at,contact,at+(1-at)*.1,contact+.53*(follow-contact),at+(1-at)*.29,follow,
+      const frame=sweep?sample([0,start,at*.39,wind,at*.66,wind+.36*(contact-wind),
+        at,contact,at+(1-at)*.13,contact+.48*(follow-contact),at+(1-at)*.34,follow,
         .74,follow+(end-follow)*.56,.92,follow+(end-follow)*.95,1,end],u):
         sample([0,start,at*.56,wind,at,contact,at+(1-at)*.37,follow,1,end],u)
       setPose(clip,frame/30,dt,name==='back'?.064:name==='cut'?.056:.079)

@@ -4,6 +4,29 @@ const dir='../.tmp_shots/scenery/'
 fs.mkdirSync(dir,{recursive:true})
 const source=fs.readFileSync('main.js','utf8').replaceAll('requestAnimationFrame(frame)','window.ready=true')
 const code=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:source+`
+window.comboProbe=hz=>{
+ if(mode==='play'){$('pause').click();$('quit').click()}
+ $('start').click();spawn()
+ const dummy=foes[0]
+ for(const f of foes)f.wait=99
+ dummy.pos.copy(p).add(V(1.5,0,0))
+ dummy.hp=dummy.max=9999;target=dummy
+ const trace=[],hits=[]
+ let prev=0
+ for(let i=0;i<2*hz;i++){
+   const steps=Math.ceil(60/hz)
+   for(let j=0;j<steps;j++){
+     const dt=1/hz/steps
+     time+=dt;tick(dt)
+     if(combo!==prev){hits.push([move?.name,Math.round((i+(j+1)/steps)*1000/hz)]);prev=combo}
+   }
+   const tip=motion.socket.localToWorld(V(-.64,.52,1.25))
+   trace.push(tip)
+   if(combo>=3&&move?.t>.36)break
+ }
+ const gaps=trace.slice(1).map((v,i)=>v.distanceTo(trace[i]))
+ return {hz,hits,stalled:gaps.filter(d=>d<.00001).length,maxStep:Math.max(...gaps).toFixed(3)}
+}
 window.stageView=(n,action)=>{
  if(mode==='play'){$('pause').click();$('quit').click()}
  $('start').click()
@@ -53,6 +76,15 @@ window.stageView=(n,action)=>{
    await p.addScriptTag({content:code})
    await p.waitForFunction(()=>window.ready)
    for(const key of process.argv.slice(2)){
+     if(key==='probe'){
+       for(const hz of [30,60,120]){
+         const result=await p.evaluate(h=>comboProbe(h),hz)
+         console.log(JSON.stringify(result))
+         assert.deepEqual(result.hits.slice(0,3).map(hit=>hit[0]),['cut','back','spin'])
+         assert.equal(result.stalled,0)
+       }
+       continue
+     }
      const [n,action]=key.split('-')
      const state=await p.evaluate(([n,a])=>stageView(n,a),[+n,action])
      console.log(key,state)
