@@ -97,9 +97,9 @@ export function bindMotion({scene,animations}){
       const [clip,start,wind,contact,follow,end]=moves[name],at=contacts[name]??.31
       // Load the shoulder, accelerate through contact, then allow the wrist to settle.
       const sweep=name==='cut'||name==='back'||name==='riposte'
-      const frame=sweep?sample([0,start,at*.56,wind,at*.77,wind+.18*(contact-wind),
-        at,contact,at+(1-at)*.16,contact+.76*(follow-contact),at+(1-at)*.41,follow,
-        .87,follow+(end-follow)*.81,1,end],u):
+      const frame=sweep?sample([0,start,at*.52,wind,at*.71,wind+.19*(contact-wind),
+        at,contact,at+(1-at)*.1,contact+.53*(follow-contact),at+(1-at)*.29,follow,
+        .74,follow+(end-follow)*.56,.92,follow+(end-follow)*.95,1,end],u):
         sample([0,start,at*.56,wind,at,contact,at+(1-at)*.37,follow,1,end],u)
       setPose(clip,frame/30,dt,name==='back'?.064:name==='cut'?.056:.079)
     }else setPose('Idle_A',breath,dt,.1)

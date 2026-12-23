@@ -31,7 +31,8 @@ export function bladeTrail(scene){
         streak+=1.-smoothstep(.0,.008,abs(y-.98));
         float grain=.76+.21*sin(118.*y+10.*x+clock*9.);
         vec3 c=ink*body*grain*1.32+vec3(1.,.94,.75)*edge+ink*streak*.68;
-        gl_FragColor=vec4(c,fade*smoothstep(0.,.42,x));
+        float tip=1.-smoothstep(.89,1.,x+.067*(1.-y));
+        gl_FragColor=vec4(c,fade*smoothstep(0.,.42,x)*tip);
         #include <colorspace_fragment>
       }`})
   const mesh=new T.Mesh(geo,mat)

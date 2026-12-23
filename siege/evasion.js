@@ -1,11 +1,17 @@
 import { contains, actionDuration } from './lords'
 
 export const spearHalfWidth=.69
+export const axeArc=1.42,axeOffset=1.57,axeRadius=1.33
 export function inStrike(f,p){
-  if(f.type!=='sentinel')return p.distanceTo(f.pos)<f.reach
+  if(f.type!=='sentinel'&&f.type!=='reaver')return p.distanceTo(f.pos)<f.reach
   const x=p.x-f.pos.x,z=p.z-f.pos.z
   const dx=Math.sin(f.obj.rotation.y),dz=Math.cos(f.obj.rotation.y)
   const along=x*dx+z*dz
+  if(f.type==='reaver'){
+    if(f.chop)return (along-axeOffset)**2+(x*dz-z*dx)**2<=axeRadius**2
+    const r=Math.hypot(x,z)
+    return r<=f.reach&&along>=Math.cos(axeArc)*r
+  }
   return along>=0&&along<=f.reach&&Math.abs(x*dz-z*dx)<=spearHalfWidth
 }
 

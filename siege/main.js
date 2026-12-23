@@ -1,4 +1,6 @@
-import {evadeWindow,returnWindow,warning,inStrike,spearHalfWidth} from './evasion'
+import {evadeWindow,returnWindow,warning,inStrike,spearHalfWidth,axeOffset,axeRadius} from './evasion'
+import reaverBytes from './models/reaver.glb'
+import {reaver} from './reaver'
 import {lords,lordBook,updateLordHud,beginLord,clearLord,lordStep} from './lords'
 import {sculptLord} from './lord-model'
 import {bindMotion} from './motion'
@@ -131,7 +133,9 @@ function clearField(){
 }
 $('look').disabled=$('shopOpen').disabled=true
 const loader=new GLTFLoader()
-Promise.all([bytes,fieldBytes].map(b=>loader.parseAsync(b.buffer,''))).then(([full,lite])=>{
+let reaverAsset
+Promise.all([bytes,fieldBytes,reaverBytes].map(b=>loader.parseAsync(b.buffer,''))).then(([full,lite,axe])=>{
+  reaverAsset=axe
   hero=new T.Group();rig=new T.Group()
   hero.add(gimbal);gimbal.position.y=1.03;gimbal.add(rig);rig.position.y=-1.03
   rig.add(full.scene,lite.scene);scene.add(hero);p=hero.position
@@ -355,7 +359,8 @@ function spawn(){
 function deploy(here,count,second){
   for(let i=0;i<count;i++){
     const sentry=i===0&&!second&&[3,5,7,9].includes(wave)
-    const f=placeEnemy(sentry?'sentinel':wave>1&&i%2?'runner':'grunt')
+    const axeman=i===2&&!second&&[4,6,8,10].includes(wave)
+    const f=placeEnemy(axeman?'reaver':sentry?'sentinel':wave>1&&i%2?'runner':'grunt')
     const angle=i*Math.PI*2/count
     const bridge=wave===2||wave===6
     f.pos.set(here.x+(bridge?2.1:0)+Math.sin(angle)*(bridge?5.35:7.5),0,here.z-Math.cos(angle)*(bridge?3.95:5.7))
@@ -376,7 +381,7 @@ function placeEnemy(type,id=-1){
     let j=pool.findIndex(f=>f.type===type),f
     if(j>=0)f=pool.splice(j,1)[0]
     else{
-      const obj=boss?sculptLord(id):enemy(T,type)
+      const obj=boss?sculptLord(id):type==='reaver'?reaver(reaverAsset):enemy(T,type)
       const footShadow=circle(obj,boss?1.29:.84,0x04081b,.85,new T.PlaneGeometry(2,2))
       footShadow.material.map=hero.userData.shadow
       footShadow.scale.y=.62;footShadow.position.y=.012
@@ -404,6 +409,10 @@ function placeEnemy(type,id=-1){
     Object.assign(f,{hint:false,boss,max,hp:max,speed:boss?lords[id].speed:fast?4.64:2.67,reach:boss?3.6:1.92,wind:0,wait:.4,hit:0,stun:0,air:0})
 
     if(sentry)Object.assign(f,{reach:4.1,speed:2.3,thrust:0})
+    if(type==='reaver'){
+      Object.assign(f,{reach:2.34,follow:0,chop:wave===6||wave===10})
+      f.fill.material.color.setHex(0xb78bff)
+    }
     f.recoil.set(0,0,0)
     f.warn.visible=f.zone.visible=false;world.add(f.obj);foes.push(f)
     return f
@@ -538,18 +547,20 @@ function hurt(f,dmg,hard=false,launch=false){
   f.recoil.copy(outgoing).multiplyScalar(force)
   if(!f.boss){
     if(hard){
-      if(f.type==='sentinel'&&f.wind>0&&f.hp>0){
+      if((f.type==='sentinel'||f.type==='reaver')&&f.wind>0&&f.hp>0){
         f.wait=1.1;fx.tag(f.pos.clone().add(V(0,.6,0)),'破势','#ffdd85')
       }
-      f.stun=.4;f.wind=0;f.thrust=0
+      f.stun=.4;f.wind=0;f.thrust=0;f.follow=0
     }
     if(launch){f.air=.62;f.stun=.62}
   }
   const impact=hard||f.hp<=0
-  const edgeColor=swing==='wolf'||swing==='riposte'?'#59faff':swing==='storm'?'#d681ff':swing==='back'?'#ffe3a1':'#ffab40'
-  fx.impact(f.pos,outgoing,impact,edgeColor,swing,!!move?.scored)
+  const edgeColor=swing==='wolf'||swing==='riposte'?'#59faff':swing==='storm'?'#d681ff':
+    move?.ex?'#ffb145':[swing==='back'?'#ffe3a1':'#ffab40','#50dbff','#ff6025'][store.gear[0]]
+  const contact=f.pos.clone().addScaledVector(dir,-Math.min(f.boss?.68:.28,p.distanceTo(f.pos)*.24))
+  fx.impact(contact,outgoing,impact,edgeColor,swing,!!move?.scored)
   if(!move?.scored){
-    sound(impact?'heavy':swing==='back'?'return':'hit')
+    sound(impact?'heavy':swing==='back'?'return':'hit',f.type==='reaver'||f.type==='sentinel')
     cameraPunch(outgoing,finisher?.255:impact?.21:swing==='back'?.129:.094)
     if(move)move.scored=true
   }
@@ -801,7 +812,7 @@ function takeHit(f,base){
   }
   const amount=Math.round(base*(store.gear[1]===2?.8:1))
   hp=Math.max(0,hp-amount);immune=.55;sound('heavy')
-  heavyHit=!!f.boss||f.type==='runner'||f.type==='sentinel'
+  heavyHit=!!f.boss||f.type==='runner'||f.type==='sentinel'||f.type==='reaver'
   flinch=heavyHit?.49:.36
   if(move&&(basics.includes(move.name)||move.name==='hold')){move=null;step=0;trail.clear()}
   freeze=Math.max(freeze,heavyHit?.062:.034)
@@ -885,20 +896,34 @@ function tick(dt){
       continue
     }
     push(f.pos,f.recoil,dt);f.recoil.multiplyScalar(Math.exp(-9*dt))
-    const sentry=f.type==='sentinel'
-    const delta=pathTo(f.pos,p).clone().sub(f.pos),dist=f.pos.distanceTo(p),duration=sentry?.97:.73
+    const sentry=f.type==='sentinel',axe=f.type==='reaver'
+    const delta=pathTo(f.pos,p).clone().sub(f.pos),dist=f.pos.distanceTo(p),duration=sentry?.97:axe?(f.chop?1.04:.83):.73
     f.wait-=dt;f.hit-=dt;f.stun-=dt;f.air-=dt
     if(f.boss){
       lordStep(f,p,time,dt,bossApi)
       continue
     }
     let walking=false
-    if(sentry&&f.thrust>0){
+    if(axe&&f.follow>0){
+      f.follow=Math.max(0,f.follow-dt)
+      if(!f.follow)f.chop=!f.chop
+    }else if(sentry&&f.thrust>0){
       f.thrust=Math.max(0,f.thrust-dt)
     }else if(f.stun<=0&&f.wind>0){
       f.wind-=dt
       if(f.wind<=0){
-        if(sentry){
+        if(axe){
+          f.follow=.48
+          const a=f.obj.rotation.y
+          if(f.chop){
+            const at=f.pos.clone().add(V(Math.sin(a)*axeOffset,0,Math.cos(a)*axeOffset))
+            fx.fracture(at,axeRadius);fx.pulse(at,axeRadius,0xff661d,.09,.24)
+            sound('heavy')
+          }else{
+            fx.slice(f.pos,a,f.reach,0xff522a,-.09)
+            sound('cut')
+          }
+        }else if(sentry){
           f.thrust=.38
           const a=f.obj.rotation.y,dir=V(Math.sin(a),0,Math.cos(a))
           fx.dust(f.pos,6,dir.clone().negate())
@@ -908,8 +933,8 @@ function tick(dt){
           fx.pulse(f.pos,f.reach,0xff4226,.35)
           fx.slash(f.pos,f.obj.rotation.y,f.reach,0xff3314,.19,.22)
         }
-        if(inStrike(f,p))takeHit(f,10)
-        f.wait=sentry?1.28:.79
+        if(inStrike(f,p))takeHit(f,axe&&f.chop?15:10)
+        f.wait=sentry?1.28:axe?.99:.79
       }
     }else if(f.stun<=0){
       f.obj.rotation.y=Math.atan2(delta.x,delta.z)
@@ -933,6 +958,7 @@ function tick(dt){
       f.warn.position.z=len*clamp(1-f.wind/duration,0,1)
     }
     if(f.wind>0){
+      if(axe){f.duration=duration;f.obj.userData.telegraph(f)}
       const urgent=f.wind<=evadeWindow
       f.zone.material.opacity=.08+.14*(1-f.wind/duration)
       f.warn.material.color.setHex(urgent?0xffe59b:0xff4725)
@@ -941,7 +967,7 @@ function tick(dt){
     f.fill.scale.x=f.hp/f.max;f.fill.position.x=(f.fill.scale.x-1)*.53
     f.bar.quaternion.copy(f.obj.quaternion).invert().multiply(camera.quaternion)
     const thrust=sentry?(f.wind>0?easeInOut(1-f.wind/.105):easeInOut(f.thrust/.38)):0
-    f.obj.userData.animate(time,walking,f.wind>0?1-f.wind/duration:0,f.hit,f.air,thrust)
+    f.obj.userData.animate(time,walking,f.wind>0?1-f.wind/duration:0,f.hit,f.air,thrust,f)
   }
   if(wave&&!foes.length&&!objective&&!finish){
     danger.reset()
@@ -1154,8 +1180,10 @@ function frame(ms){
         focus.lerp(look.add(offset),1-Math.exp(-dt*14))
       }
       const recoil=Math.max(0,shake)
-      const bump=kick.clone().multiplyScalar(zoomKick*3.35+Math.sin(time*83)*recoil*1.47)
-      bump.y=recoil*.33*Math.cos(time*91)
+      // Use elapsed time from contact so every hit kicks forward before settling.
+      const age=Math.max(0,(kick.length()-recoil)/1.13)
+      const bump=kick.clone().multiplyScalar(zoomKick*2.9+recoil*2.45*Math.cos(age*44))
+      bump.y=recoil*.36*Math.sin(age*54)
       camera.position.copy(focus).add(V(0,10.52*z,9.92*z)).add(bump)
       look.lerp(focus,.85).addScaledVector(bump,.66)
       if(actor){

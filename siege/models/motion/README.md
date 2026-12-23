@@ -1,5 +1,13 @@
 # 朔狼的动作来源与重定向
 
+## 骸骨斧卫
+
+斧卫使用 Kay Lousberg 的 [KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) 1.1 及 [Character Animations](https://kaylousberg.itch.io/kaykit-character-animations) 1.1，均为 CC0。成品 `models/reaver.glb` 复用角色内嵌贴图，右手挂点绑定双刃斧，包含待机、跑动、受创、横扫及下劈五段动画。
+
+从[固定版本镜像](https://github.com/GeorgeQLe/assets-kaykit-3d-characters/tree/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/skeletons-1.1)取出 `characters/gltf/Skeleton_Warrior.glb` 和 `assets/gltf/` 下的 `Skeleton_Axe.gltf`、`Skeleton_Axe.bin`，放在同一目录。执行 `node models/pack-reaver.cjs 目录路径` 即可用下方三个已有动画库重新打包。
+
+## 主角
+
 这四个文件来自 Kay Lousberg 的 [KayKit Character Animations](https://kaylousberg.com/game-assets/character-animations) 1.1，使用 Rig_Medium。作者按 CC0 发布，许可原文保存在 [LICENSE.txt](LICENSE.txt)。只取人形动画，成品使用项目自有朔狼的网格、材质和武器。
 
 [下载镜像与固定版本](https://github.com/GeorgeQLe/assets-kaykit-3d-characters/tree/af08a62d3669370ec4636ae6314b38cdcd5dd759/assets/kaykit/character-animations-1.1/Animations/gltf/Rig_Medium/)

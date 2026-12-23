@@ -31,12 +31,17 @@ export function soundEngine(){
     g.gain.exponentialRampToValueAtTime(.001,a+d)
     n.connect(f).connect(g).connect(bus);n.start(a,Math.random()*.3);n.stop(a+d)
   }
-  function sound(k){
+  function sound(k,armoured=false){
     if(!audio)return
     const rate=.89+Math.random()*.22
     if(k==='cut'||k==='roll'){rush(k==='cut'?3800:1580,165,.46,.24,.059);return}
     if(k==='cast'){rush(180,3600,.4,.53,.21);tone(162,.37,490,.12);return}
     const hard=k==='heavy',back=k==='return'
+    if(armoured){
+      // Two short inharmonic partials ring above the low impact.
+      tone(2330*rate,.16,2190*rate,.105)
+      tone(3683*rate,.095,3470*rate,.061,'sine',.006)
+    }
     if(slash){
       const n=audio.createBufferSource(),g=audio.createGain()
       n.buffer=slash;n.playbackRate.value=rate*(hard?.74:back?1.28:1.06);g.gain.value=hard?.87:.63

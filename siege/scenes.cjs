@@ -10,6 +10,19 @@ window.stageView=(n,action)=>{
  const here=battles[n-1]
  p.set(here.x-1.2,0,here.z+1)
  focus.copy(p);wave=n-1;spawn();frame(last+1)
+ if(['sweep','chop','slam'].includes(action)){
+   const axe=foes.find(f=>f.type==='reaver')
+   axe.pos.copy(p).add(V(1.22,0,-1.81))
+   axe.obj.rotation.y=Math.atan2(-1.22,1.81)
+   axe.wind=action==='slam'?.47:axe.chop?1.04:.83
+   for(let i=0;i<(action==='slam'?60:31);i++){
+     time+=1/60;tick(1/60);fx.paint(1/60,true,time,p,0,0,null)
+     if(axe.follow>0)break
+   }
+   frame(last+1000/30)
+   if(action==='slam')return [wave,axe.follow>0&&hp===85?'slam':null,combo,hp]
+   return [wave,axe.zone.visible&&axe.wind>0?(axe.chop?'chop':'sweep'):null,combo,hp]
+ }
  if(action==='guard'){
    const guard=foes.find(f=>f.type==='sentinel')
    guard.pos.copy(p).add(V(2.81,0,-1.1))

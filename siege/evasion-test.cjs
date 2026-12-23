@@ -27,3 +27,13 @@ assert.equal(incoming(guard,{x:1,z:5}),.16)
 guard.stun=.4
 assert.equal(incoming(guard,{x:1,z:5}),Infinity)
 console.log('sentinel facing, range, sidestep and interruption OK')
+const axe={...guard,type:'reaver',stun:0,reach:2.34,chop:false}
+assert.equal(incoming(axe,{x:2.7,z:2.65}),.16)
+assert.equal(incoming(axe,{x:1,z:1}),Infinity)
+assert.equal(incoming(axe,{x:1,z:4.5}),Infinity)
+axe.chop=true
+assert.equal(incoming(axe,{x:1,z:4.5}),.16)
+assert.equal(incoming(axe,{x:2.7,z:2.65}),Infinity)
+axe.wind=0
+assert.equal(incoming(axe,{x:1,z:4.5}),Infinity)
+console.log('axe sweep, overhead strike and recovery OK')
