@@ -1,6 +1,14 @@
 # 雪关美术资源
 
-用内置 image_gen 分别生成，以下是各文件的完整提示词。实机参考仅用于研究操作和镜头，没有作为出图输入。
+## nature.json
+
+15 个自然与露营模型来自 Kenney 的 [Nature Kit](https://kenney.nl/assets/nature-kit)，使用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。取自 Station Sciences 的 [顶点色版本及授权说明](https://github.com/Station-Sciences/bot-crossing/blob/9f7dc6536aacbce2203bb705e3f0cf1772ea3fb7/public/assets/CREDITS.md)，本项目进一步去重、量化，按场景调整色调。运行游戏无需联网。
+
+如需更新，下载 [nature.glb](https://raw.githubusercontent.com/Station-Sciences/bot-crossing/9f7dc6536aacbce2203bb705e3f0cf1772ea3fb7/public/assets/nature.glb)，原文件 SHA-256 为 `fdb6677175142af98205b10e3ac6845aa1367f197095901fa2cb08719e7391dc`。在 siege 目录安装依赖后执行 `node pack-nature.mjs 路径/nature.glb`，再执行 `npm run build`。
+
+## 原画
+
+以下图片用内置 image_gen 分别生成。实机参考仅用于研究操作和镜头，没有作为出图输入。
 
 ## pass.png
 

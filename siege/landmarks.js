@@ -1,7 +1,23 @@
 // Local detail for the part of each battlefield visible from the combat camera.
 import {battles} from './route'
+import sources from './art/nature.json'
 export function landmarks(T,scene,paint){
   const tau=2*Math.PI,props=[],lights=[]
+  const library=new Map()
+  function model(key){
+    if(library.has(key))return library.get(key)
+    const [ox,oz,vertices,indices]=sources[key]
+    const buffer=atob(vertices),faces=atob(indices),points=[],rgb=new T.Color()
+    for(let j=0;j<faces.length;j+=2){
+      const i=(faces.charCodeAt(j)+256*faces.charCodeAt(j+1))*6
+      const y=buffer.charCodeAt(i+1)/255
+      rgb.setRGB(buffer.charCodeAt(i+3)/255,buffer.charCodeAt(i+4)/255,buffer.charCodeAt(i+5)/255,T.SRGBColorSpace)
+      rgb.multiplyScalar(.42+.52*y)
+      points.push([ox+buffer.charCodeAt(i)/255,y,oz+buffer.charCodeAt(i+2)/255,rgb.r,rgb.g,rgb.b])
+    }
+    library.set(key,points)
+    return points
+  }
   let seed=358
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
   const glowMap=paint(96,96,c=>{
@@ -111,10 +127,14 @@ export function landmarks(T,scene,paint){
       }
     }
     for(const side of [-1,1]){
-      const x=side*6.52,z=bridge?-5.55:-5.94
+      const x=side*(bridge?6.52:6.22),z=bridge?-5.55:-4.18-side*.37
       wash(x,z,5,'#0c1529a9',.63)
       wash(x,z+1.01,2.32,n===9||n===10?'#b68aff88':grove?'#8bffc355':'#ff913566')
-      if(!bridge)wash(x,5.65,3.6,'#101932b5')
+      if(!bridge){
+        wash(x+side*.75,z+1.31,2.17,'#090c1cda',.53)
+        wash(x+side*.38,3.96,3.24,'#101932bb',.65)
+        wash(x+side*.38,4.07,1.73,'#090c1ccd',.53)
+      }
       if(grove||n===1){
         for(let j=0;j<22;j++){
           const u=x+(rand()-.5)*6,v=z+rand()*1.8
@@ -142,8 +162,19 @@ export function landmarks(T,scene,paint){
     }
   }
   const shapes=[new T.BoxGeometry().toNonIndexed(),new T.IcosahedronGeometry(1,0),new T.CylinderGeometry(.86,1,1,8).toNonIndexed(),new T.ConeGeometry(1,1,8).toNonIndexed()]
-  function cluster(n,x,z,s){
+  function cluster(n,x,z,s,near=false){
     const v=[],cols=[],col=new T.Color(),tmp=new T.Vector3()
+    // Merge props with the lamp so they fade together and share a single draw call.
+    function prop(key,u,d,size,angle=0,tint=0xffffff,y=-.09){
+      const a=Math.cos(angle)*size,b=Math.sin(angle)*size
+      const points=model(key)
+      col.set(tint)
+      for(let j=0;j<points.length;j++){
+        const [px,py,pz,r,g,h]=points[s>0?j:j+2-2*(j%3)]
+        v.push(s*(u+a*px+b*pz),y+size*py,d+a*pz-b*px)
+        cols.push(r*col.r,g*col.g,h*col.b)
+      }
+    }
     function part(u,y,d,w,h,l,color,shape=0,a=0){
       const g=shapes[shape].attributes.position
       col.set(color)
@@ -158,22 +189,50 @@ export function landmarks(T,scene,paint){
     const stone=cool?0x292341:hot?0x301922:grove?0x163634:0x27354d
     const gold=0xb67e40,light=cool?0xb890ff:grove?0x95ffc8:0xffb337
     const bridge=n===2||n===6
-    if(!bridge){
+    if(near){
+      const autumn=n===3||n===4,temple=n===8||n===10
+      const colour=ice?0xbdd2f3:hot?0x633936:grove?0x779d91:0x9a85b2
+      if(!grove&&(s<0||temple)){
+        if(n===1)prop('tree_pineSmallA_snow',.61,.27,3.32,n*.77,colour)
+        if(n===10||n===9)prop('statue_columnDamaged',.61,.27,1.96+.23*s,n*.77,colour)
+        if(temple||autumn){
+          for(let k=0;k<7;k++){
+            const a=k*2.4
+            prop(temple?'flower_purpleA':'flower_redA',.61+.5*Math.sin(a),.27+.43*Math.cos(a),.42+k*.044,a,0xffc6bf)
+          }
+        }
+      }else if(n===3){
+        prop('log_stack',.3,0,2.12,1.22)
+      }else if(n===9){
+        prop('statue_columnDamaged',.47,.29,2.52,.48,colour)
+      }
+      prop('rock_tallF',.58,-.42,1.39+s*.22,.45*n,colour)
+      if(!hot){
+        prop('plant_bushDetailed',-.34,.56,1.69,s*.7,grove?0x70eea5:colour)
+        prop('grass_leafsLarge',-.66,-.05,1.12,n,colour)
+      }
+      if(n===1)part(.53,1.07+s*.19,-.42,.44,.13,.4,0xc3d9fa,1)
+      if(grove||temple){
+        for(let j=0;j<6;j++)prop(n===8?'flower_redA':'flower_purpleA',-.88+.22*j,.34*Math.sin(j*2),.37+.18*Math.cos(j),j)
+      }
+    }else if(!bridge){
       for(let i=0;i<11;i++){
         const u=rand()*3-1.5,d=rand()*1.46-.73,r=rand()*.63+.25
         part(u,.05,d,r,r*.72,r*.75,stone,1,rand()*.55)
         if(ice)part(u,r*.41,d,r*.85,.15,r*.68,0xb0cce4,1,rand()*.24)
       }
       if(n===1){
-        for(let i=0;i<2;i++){
-          const u=i*1.29-.18
-          for(let j=0;j<4;j++){
-            const r=(1.31-.24*j)*(i?.92:1),y=.82+j*.61+i*.4
-            part(u,y,-.45,r,1.47,r,0x14303b,3,.09)
-            part(u,y+.23,-.45,r*.79,1.17,r*.79,0x9bbad5,3,.09)
-          }
-        }
+        prop('tree_pineRoundA_snow',1,-.55,4.5,s*.8,0xc6daff)
+        prop('tree_pineSmallA_snow',-.33,.29,2.85,.4,0xc6e3ff)
+        if(s<0)prop('log_stack',1.26,1.28,1.87,.38)
+      }else if(n===3){
+        prop('tent_smallClosed',.68,-.24,3.86,-.38,0xffb091)
+        prop('log_stack',-.01,1.5,1.84,1.21)
+        prop('tree_detailed_fall',2.5,-.5,4.25,.69,0xff9061)
       }else if(grove){
+        prop('plant_bushDetailed',.98,.81,2.45,-.27,0x8cebc7)
+        prop('grass_leafsLarge',-.41,1.29,1.96,.7)
+        for(let j=0;j<5;j++)prop('flower_purpleA',.65+j*.32,1.65+.23*Math.sin(j*3.8),.55+.13*Math.cos(j),j)
         for(let j=0;j<8;j++){
           const a=(rand()-.5)*.42,u=rand()*3-1.37
           for(let k=0;k<6;k++){
@@ -184,6 +243,8 @@ export function landmarks(T,scene,paint){
           }
         }
       }else if(hot||n===9){
+        prop(hot?'tree_tall_dead':'tree_thin_dead',1.31,-.82,4.9,.6,hot?0xc17555:0xb0a1e8)
+        prop(hot?'rock_tallF':'statue_columnDamaged',1.67,.29,2.31,.42,hot?0x73362d:0x9587bc)
         for(let j=0;j<6;j++){
           const u=j*.59-1.35,h=1.58+rand()*1.92,a=u*.39
           if(hot){
@@ -197,7 +258,12 @@ export function landmarks(T,scene,paint){
             part(b+Math.sin(a)*.31,y+.3,-.4,.107,.6,.11,stone,0,-a)
           }
         }
+      }else if(n===8){
+        prop('tree_detailed_sakura',.38,.18,4.95,s*.47,0xffb19d)
+        prop('plant_bushDetailed',1.54,.8,2.26,.41,0xa89764)
+        for(let j=0;j<5;j++)prop('flower_redA',j*.33,1.31+.19*Math.cos(j*2),.68+.19*Math.sin(j),j)
       }else{
+        prop(n===4?'tree_detailed_fall':'tree_detailed_sakura',2.12,.41,4.54,s*.33,n===4?0xfb7a47:0xc4a2ff)
         for(const u of [-.13,1.29]){
           part(u,1.64,-.21,.22,3.28,.22,0x79242b,2)
           for(const y of [.35,2.5,3.1])part(u,y,-.21,.28,.15,.28,gold,2)
@@ -213,19 +279,23 @@ export function landmarks(T,scene,paint){
         part(.58,2,-.08,.49,.49,.03,stone,0,.785)
       }
     }
+    if(n===6)prop('canoe',-2.65,-2.37,5.5,1.22,0xe4bda7,-2.94)
     const u=bridge?0:-1.24,d=bridge?0:.72
-    part(u,.58,d,.17,1.18,.17,stone,2)
-    for(const [y,r] of [[.12,.5],[.3,.33],[.98,.34],[1.09,.46],[1.81,.39]])part(u,y,d,r,.14,r,stone,2)
-    part(u,1.42,d,.29,.64,.29,light,2)
-    for(const k of [-1,1])part(u+k*.21,1.43,d+.21,.05,.64,.05,stone)
-    part(u,1.95,d,.59,.44,.59,ice?0xbdcfe3:stone,3)
-    part(u,2.23,d,.105,.16,.105,gold,1)
+    if(!near){
+      part(u,.58,d,.17,1.18,.17,stone,2)
+      for(const [y,r] of [[.12,.5],[.3,.33],[.98,.34],[1.09,.46],[1.81,.39]])part(u,y,d,r,.14,r,stone,2)
+      part(u,1.42,d,.29,.64,.29,light,2)
+      for(const k of [-1,1])part(u+k*.21,1.43,d+.21,.05,.64,.05,stone)
+      part(u,1.95,d,.59,.44,.59,ice?0xbdcfe3:stone,3)
+      part(u,2.23,d,.105,.16,.105,gold,1)
+    }
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(v,3))
     g.setAttribute('color',new T.Float32BufferAttribute(cols,3))
     g.computeVertexNormals()
     const obj=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true}))
     obj.position.set(x,0,z);scene.add(obj);props.push(obj)
+    if(near)return
     const lamp=new T.Sprite(new T.SpriteMaterial({map:glowMap,color:light,depthWrite:false,blending:T.AdditiveBlending}))
     lamp.position.set(s*u,1.46,d+.36);obj.add(lamp);lights.push(lamp)
   }
@@ -239,7 +309,8 @@ export function landmarks(T,scene,paint){
     const mesh=new T.Mesh(new T.PlaneGeometry(24,16),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
     mesh.position.set(x,bridge?.026:.014,z);mesh.rotation.x=-Math.PI/2
     mesh.renderOrder=-4;scene.add(mesh)
-    for(const s of [-1,1])cluster(n,x+s*6.52,z-(bridge?5.58:5.45),s)
+    for(const s of [-1,1])cluster(n,x+s*(bridge?6.52:6.22),z-(bridge?5.58:4.18+s*.37),s)
+    if(!bridge)for(const s of [-1,1])cluster(n,x+s*6.6,z+3.96,s,true)
   })
   return (time,p,foes)=>{
     for(const o of props){
@@ -249,7 +320,8 @@ export function landmarks(T,scene,paint){
       function shade(q){
         const dz=q.z-z
         if(dz>1.7||dz< -5)return 1
-        return T.MathUtils.smoothstep(Math.max(Math.abs(q.x-x),Math.abs(dz+1.5)-1),1.45,2.9)
+        const dx=Math.abs(q.x-x)
+        return T.MathUtils.smoothstep(Math.hypot(dx,Math.max(0,Math.abs(dz+1.12)-.86)),1.05,2.08)
       }
       let f=shade(p)
       for(const enemy of foes)f=Math.min(f,shade(enemy.pos))
@@ -257,7 +329,8 @@ export function landmarks(T,scene,paint){
       if(o.material.transparent!==(alpha<1)){
         o.material.transparent=alpha<1;o.material.depthWrite=alpha===1;o.material.needsUpdate=true
       }
-      o.material.opacity=alpha;o.children[0].material.opacity=alpha
+      o.material.opacity=alpha
+      if(o.children.length)o.children[0].material.opacity=alpha
     }
     lights.forEach((l,i)=>l.scale.setScalar(2.8+.17*Math.sin(time*5+i)))
   }
