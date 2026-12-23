@@ -107,7 +107,10 @@ function runBundle() {
     setTimeout: function (fn) { return 0; },
     requestAnimationFrame: function (fn) { rafQueue.push(fn); return rafQueue.length; },
     document: {
-      getElementById: function () { return canvas; },
+      getElementById: function (id) {
+        if (id === 'tips') return { classList: { toggle: function () {} } };
+        return id === 'game' ? canvas : null;
+      },
       createElement: function () { return mock.createMockCanvas({}); },
       body: { appendChild: function () {} }
     }
