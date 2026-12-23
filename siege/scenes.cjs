@@ -10,14 +10,22 @@ window.stageView=(n,action)=>{
  const here=battles[n-1]
  p.set(here.x-1.2,0,here.z+1)
  focus.copy(p);wave=n-1;spawn();frame(last+1)
+ if(action==='guard'){
+   const guard=foes.find(f=>f.type==='sentinel')
+   guard.pos.copy(p).add(V(2.81,0,-1.1))
+   guard.wait=0
+ }
  if(action==='cleave')charge()
  for(let i=0;i<320;i++){
    time+=1/60;tick(1/60)
    fx.paint(1/60,true,time,p,0,0,null)
-   if(action?move?.name===action&&move.contactFrame:i===52)break
+   if(action==='guard'){
+     if(foes.some(f=>f.type==='sentinel'&&f.wind>0&&f.wind<.34))break
+   }else if(action?move?.name===action&&move.contactFrame:i===52)break
  }
  const state=[wave,move?.name,combo,hp]
  frame(last+1000/30)
+ if(action==='guard'&&threat?.hit.type==='sentinel')state[1]='guard'
  return state
 }
 `},bundle:true,write:false,loader:{'.glb':'binary','.jpeg':'dataurl','.jpg':'dataurl','.png':'dataurl','.mp3':'dataurl'}}).outputFiles[0].text

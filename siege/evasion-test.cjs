@@ -19,3 +19,11 @@ assert.ok(Math.abs(incoming(boss,{x:8,z:0})-.16)<1e-6)
 s.scored=true
 assert.equal(incoming(boss,{x:8,z:0}),Infinity)
 console.log('rush, feathers, coil, missed lane and spent strikes OK')
+const guard={type:'sentinel',obj:{rotation:{y:Math.PI/2}},pos:{x:1,z:2},hp:100,reach:4.1,wind:.16,stun:0}
+assert.equal(incoming(guard,{x:4,z:2.6}),.16)
+for(const pt of [{x:4,z:2.71},{x:.9,z:2},{x:5.2,z:2}])assert.equal(incoming(guard,pt),Infinity)
+guard.obj.rotation.y=0
+assert.equal(incoming(guard,{x:1,z:5}),.16)
+guard.stun=.4
+assert.equal(incoming(guard,{x:1,z:5}),Infinity)
+console.log('sentinel facing, range, sidestep and interruption OK')

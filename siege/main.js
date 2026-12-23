@@ -1,4 +1,4 @@
-import {evadeWindow,returnWindow,warning} from './evasion'
+import {evadeWindow,returnWindow,warning,inStrike,spearHalfWidth} from './evasion'
 import {lords,lordBook,updateLordHud,beginLord,clearLord,lordStep} from './lords'
 import {sculptLord} from './lord-model'
 import {bindMotion} from './motion'
@@ -354,7 +354,8 @@ function spawn(){
 }
 function deploy(here,count,second){
   for(let i=0;i<count;i++){
-    const f=placeEnemy(wave>1&&i%2?'runner':'grunt')
+    const sentry=i===0&&!second&&[3,5,7,9].includes(wave)
+    const f=placeEnemy(sentry?'sentinel':wave>1&&i%2?'runner':'grunt')
     const angle=i*Math.PI*2/count
     const bridge=wave===2||wave===6
     f.pos.set(here.x+(bridge?2.1:0)+Math.sin(angle)*(bridge?5.35:7.5),0,here.z-Math.cos(angle)*(bridge?3.95:5.7))
@@ -371,7 +372,7 @@ function deploy(here,count,second){
   }
 }
 function placeEnemy(type,id=-1){
-    const boss=id>=0, fast=type==='runner'
+    const boss=id>=0, fast=type==='runner',sentry=type==='sentinel'
     let j=pool.findIndex(f=>f.type===type),f
     if(j>=0)f=pool.splice(j,1)[0]
     else{
@@ -379,12 +380,22 @@ function placeEnemy(type,id=-1){
       const footShadow=circle(obj,boss?1.29:.84,0x04081b,.85,new T.PlaneGeometry(2,2))
       footShadow.material.map=hero.userData.shadow
       footShadow.scale.y=.62;footShadow.position.y=.012
-      const warn=circle(obj,1,0xff3821,.75)
-      const zone=circle(obj,1,0xff2419,.15,disk)
+      const warn=circle(obj,1,0xff3821,.75,sentry?new T.PlaneGeometry(1,1):undefined)
+      const zone=circle(obj,1,0xff2419,.15,sentry?new T.PlaneGeometry(1,1):disk)
+      if(sentry){
+        warn.position.y=.082
+        for(const s of [-1,1]){
+          const edge=new T.Mesh(new T.PlaneGeometry(.025,1),warn.material)
+          edge.position.set(s*.49,0,.008);zone.add(edge)
+          const tip=new T.Mesh(new T.PlaneGeometry(.61,.012),warn.material)
+          tip.position.set(s*.225,-.428,.009);tip.rotation.z=s*.28
+          zone.add(tip)
+        }
+      }
       zone.position.y=.045
       const bar=new T.Group()
       bar.position.y=2.32
-      const fill=new T.Mesh(new T.PlaneGeometry(1.06,.081),new T.MeshBasicMaterial({color:0xff6432}))
+      const fill=new T.Mesh(new T.PlaneGeometry(1.06,.081),new T.MeshBasicMaterial({color:sentry?0xffbf40:0xff6432}))
       const back=new T.Mesh(new T.PlaneGeometry(1.12,.145),new T.MeshBasicMaterial({color:0x220e14}))
       fill.position.z=.01;bar.add(back,fill);obj.add(bar);bar.visible=!boss
       f={type,obj,warn,zone,bar,fill,pos:obj.position,normalScale:obj.scale.clone(),recoil:V()}
@@ -392,6 +403,7 @@ function placeEnemy(type,id=-1){
     const max=boss?Math.round(lords[id].hp*(challenge>=0?1.34:wave>=5?1.18:1)):fast?58:wave===1?77:93
     Object.assign(f,{hint:false,boss,max,hp:max,speed:boss?lords[id].speed:fast?4.64:2.67,reach:boss?3.6:1.92,wind:0,wait:.4,hit:0,stun:0,air:0})
 
+    if(sentry)Object.assign(f,{reach:4.1,speed:2.3,thrust:0})
     f.recoil.set(0,0,0)
     f.warn.visible=f.zone.visible=false;world.add(f.obj);foes.push(f)
     return f
@@ -525,7 +537,12 @@ function hurt(f,dmg,hard=false,launch=false){
   const force=f.boss?0:f.hp<=0?12.6:hard?7.95:2.2
   f.recoil.copy(outgoing).multiplyScalar(force)
   if(!f.boss){
-    if(hard){f.stun=.4;f.wind=0}
+    if(hard){
+      if(f.type==='sentinel'&&f.wind>0&&f.hp>0){
+        f.wait=1.1;fx.tag(f.pos.clone().add(V(0,.6,0)),'破势','#ffdd85')
+      }
+      f.stun=.4;f.wind=0;f.thrust=0
+    }
     if(launch){f.air=.62;f.stun=.62}
   }
   const impact=hard||f.hp<=0
@@ -784,7 +801,7 @@ function takeHit(f,base){
   }
   const amount=Math.round(base*(store.gear[1]===2?.8:1))
   hp=Math.max(0,hp-amount);immune=.55;sound('heavy')
-  heavyHit=!!f.boss||f.type==='runner'
+  heavyHit=!!f.boss||f.type==='runner'||f.type==='sentinel'
   flinch=heavyHit?.49:.36
   if(move&&(basics.includes(move.name)||move.name==='hold')){move=null;step=0;trail.clear()}
   freeze=Math.max(freeze,heavyHit?.062:.034)
@@ -868,20 +885,31 @@ function tick(dt){
       continue
     }
     push(f.pos,f.recoil,dt);f.recoil.multiplyScalar(Math.exp(-9*dt))
-    const delta=pathTo(f.pos,p).clone().sub(f.pos),dist=f.pos.distanceTo(p),duration=f.boss?.96:.73
+    const sentry=f.type==='sentinel'
+    const delta=pathTo(f.pos,p).clone().sub(f.pos),dist=f.pos.distanceTo(p),duration=sentry?.97:.73
     f.wait-=dt;f.hit-=dt;f.stun-=dt;f.air-=dt
     if(f.boss){
       lordStep(f,p,time,dt,bossApi)
       continue
     }
     let walking=false
-    if(f.stun<=0&&f.wind>0){
+    if(sentry&&f.thrust>0){
+      f.thrust=Math.max(0,f.thrust-dt)
+    }else if(f.stun<=0&&f.wind>0){
       f.wind-=dt
       if(f.wind<=0){
-        fx.pulse(f.pos,f.reach,0xff4226,.35)
-        fx.slash(f.pos,f.obj.rotation.y,f.reach,0xff3314,.19,.22)
-        if(dist<f.reach)takeHit(f,10)
-        f.wait=.79
+        if(sentry){
+          f.thrust=.38
+          const a=f.obj.rotation.y,dir=V(Math.sin(a),0,Math.cos(a))
+          fx.dust(f.pos,6,dir.clone().negate())
+          fx.sparks(f.pos.clone().addScaledVector(dir,f.reach),'#ffaf47',8)
+          sound('cut')
+        }else{
+          fx.pulse(f.pos,f.reach,0xff4226,.35)
+          fx.slash(f.pos,f.obj.rotation.y,f.reach,0xff3314,.19,.22)
+        }
+        if(inStrike(f,p))takeHit(f,10)
+        f.wait=sentry?1.28:.79
       }
     }else if(f.stun<=0){
       f.obj.rotation.y=Math.atan2(delta.x,delta.z)
@@ -897,6 +925,13 @@ function tick(dt){
     f.warn.visible=f.zone.visible=f.wind>0
     f.zone.scale.set(f.reach/f.obj.scale.x,f.reach/f.obj.scale.z,1)
     f.warn.scale.copy(f.zone.scale).multiplyScalar(clamp(f.wind/duration,.01,1))
+    if(sentry){
+      const len=f.reach/f.obj.scale.z,width=2*spearHalfWidth/f.obj.scale.x
+      f.zone.position.z=len/2
+      f.zone.scale.set(width,len,1)
+      f.warn.scale.set(width,.093,1)
+      f.warn.position.z=len*clamp(1-f.wind/duration,0,1)
+    }
     if(f.wind>0){
       const urgent=f.wind<=evadeWindow
       f.zone.material.opacity=.08+.14*(1-f.wind/duration)
@@ -905,7 +940,8 @@ function tick(dt){
     }
     f.fill.scale.x=f.hp/f.max;f.fill.position.x=(f.fill.scale.x-1)*.53
     f.bar.quaternion.copy(f.obj.quaternion).invert().multiply(camera.quaternion)
-    f.obj.userData.animate(time,walking,f.wind>0?1-f.wind/duration:0,f.hit,f.air)
+    const thrust=sentry?(f.wind>0?easeInOut(1-f.wind/.105):easeInOut(f.thrust/.38)):0
+    f.obj.userData.animate(time,walking,f.wind>0?1-f.wind/duration:0,f.hit,f.air,thrust)
   }
   if(wave&&!foes.length&&!objective&&!finish){
     danger.reset()

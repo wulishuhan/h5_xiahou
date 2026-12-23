@@ -1,10 +1,19 @@
 import { contains, actionDuration } from './lords'
 
+export const spearHalfWidth=.69
+export function inStrike(f,p){
+  if(f.type!=='sentinel')return p.distanceTo(f.pos)<f.reach
+  const x=p.x-f.pos.x,z=p.z-f.pos.z
+  const dx=Math.sin(f.obj.rotation.y),dz=Math.cos(f.obj.rotation.y)
+  const along=x*dx+z*dz
+  return along>=0&&along<=f.reach&&Math.abs(x*dz-z*dx)<=spearHalfWidth
+}
+
 // Time to the next contact at the player's feet, in simulation seconds.
 // Travelling attacks use the inverse of the same path used by lordStep.
 export function incoming(f,p){
   if(f.hp<=0)return Infinity
-  if(!f.boss)return f.wind>0&&f.stun<=0&&p.distanceTo(f.pos)<f.reach?f.wind:Infinity
+  if(!f.boss)return f.wind>0&&f.stun<=0&&inStrike(f,p)?f.wind:Infinity
   const s=f.duel
   if(s.scored||(!s.action&&!s.casting))return Infinity
   const start=s.casting?s.left:s.left-s.duration

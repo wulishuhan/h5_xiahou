@@ -3,10 +3,10 @@ import {prepareArmour} from './general'
 const cache = new Map()
 
 function sculpt(T, type) {
-  const king = type === 'boss', swift = type === 'runner'
+  const sentinel=type==='sentinel', king = type === 'boss'||sentinel, swift = type === 'runner'
   const iron = king ? 0x47346b : swift ? 0x30505a : 0x364056
   const trim = king ? 0xffbe57 : swift ? 0x96cfc4 : 0xb79358
-  const dark = 0x151529, cloth = king ? 0x841552 : swift ? 0x117069 : 0x772c38
+  const dark = 0x151529, cloth = sentinel?0x992122:king ? 0x841552 : swift ? 0x117069 : 0x772c38
   const steel = 0xbcd7e2, bone = 0x97b5ae, jade = 0x42ffca
   const parts = {}
   let xyz = [], rgb = []
@@ -119,7 +119,10 @@ function sculpt(T, type) {
     if(king) ring(trim,s*.12,.13,0,0,.092,.324,-s*.6)
     ring(iron,0,-.36,.122,.113,.094,.204,0,-.51)
     gem(bone,0,-.483,.19,.116,.13,.13)
-    if(s===-1 || swift){
+    if(sentinel){
+      ring(trim,0,-.39,.14,.136,.13,.064,0,-.51)
+      gem(trim,s*.16,.056,0,.101,.19,.14)
+    }else if(s===-1 || swift){
       const len = king ? 1.26 : swift ? .53 : .86
       box(trim,0,-.48,.22,.073,.073,.597)
       box(trim,0,-.48,.448,.088,.336,.083)
@@ -139,6 +142,20 @@ function sculpt(T, type) {
     }
     part(s===-1?'right':'left')
   }
+  if(sentinel){
+    ring(dark,0,0,.43,.054,.054,3.28,0,Math.PI/2)
+    for(const z of [-1.18,-.99,-.12,.81,1.55,1.74,1.91])
+      ring(trim,0,0,z,.076,.076,.078,0,Math.PI/2)
+    gem(trim,0,0,-1.31,.095,.095,.2)
+    gem(steel,0,0,2.34,.089,.19,.65)
+    gem(trim,0,0,2.25,.104,.052,.51)
+    for(const s of [-1,1]){
+      gem(trim,0,s*.18,1.95,.066,.19,.16)
+      gem(steel,0,s*.324,2.14,.051,.093,.33)
+      box(cloth,0,s*.13,1.48,.069,.067,.59,0,s*.32)
+    }
+    part('halberd')
+  }
   return parts
 }
 
@@ -147,7 +164,8 @@ export function enemy(T,type='grunt') {
   const geo = cache.get(type)
   const root = new T.Group(), torso = new T.Group()
   const king = type==='boss', swift = type==='runner'
-  const size = king?1.42:swift?.75:.85
+  const sentinel=type==='sentinel'
+  const size = sentinel?1.04:king?1.42:swift?.75:.85
   root.scale.set(size*(king?1.23:swift?.88:1),size,size)
   const torsoPivot=new T.Group()
   root.add(torsoPivot);torsoPivot.add(torso)
@@ -161,11 +179,12 @@ export function enemy(T,type='grunt') {
   }
   add(torso,'body'); add(torso,'eyes')
   const arms = [add(torso,'right',-.409,1.249),add(torso,'left',.409,1.249)]
+  const shaft=sentinel?add(torso,'halberd'):null
   const legs = [add(root,'leg',-.154,.665),add(root,'leg',.154,.665)]
   const ink=prepareArmour(T,null,root,{enemy:true})
   const offset = Math.random()*6.28
   let recovery=0,clock=0
-  root.userData.animate = (time,moving,attack,hit=0,air=0)=>{
+  root.userData.animate = (time,moving,attack,hit=0,air=0,thrust=0)=>{
     const dt=Math.min(.055,Math.abs(time-clock));clock=time
     const phase=time*(swift?16:king?8:11.4)+offset
     const step=moving?Math.sin(phase)*.66:0
@@ -180,6 +199,16 @@ export function enemy(T,type='grunt') {
         -lift*.77+cut*1.31+step*.25+side*.43*recoil,.14*step+side*.28*recoil+.21*up,'YXZ')
     arms[0].rotation.set(-.21+step*.68-lift*1.92+cut*(lift*1.29-.22)-.52*recoil,-.25-.66*lift+1.39*cut,-.29*lift-.29*up,'YXZ')
     arms[1].rotation.set(-.43-step*.58+cut*.79-.22*lift-.91*up,swift?-cut*.6:-.18,.21*lift+.56*recoil)
+    if(sentinel){
+      const load=Math.min(1,attack*3)*(1-thrust)
+      torsoPivot.rotation.set(.06-.14*load+.17*thrust-.46*recoil,
+        -.42-.32*load+.76*thrust,.07*step+side*.28*recoil,'YXZ')
+      torsoPivot.position.y-=.09*thrust
+      arms[0].rotation.set(-.32+.72*load-.95*thrust,0,.32)
+      arms[1].rotation.set(-1.08+.41*load-.24*thrust,0,-.71)
+      shaft.position.set(-.19,.989+.11*load,.234-.32*load+.74*thrust)
+      shaft.rotation.set(-.52*(1-load-thrust)+.08*step-.18*recoil,-torsoPivot.rotation.y,0,'YXZ')
+    }
     for(let i=0;i<2;i++){
       const s=i===0?1:-1,leg=legs[i]
       leg.rotation.set(step*s-.17*lift*s-.8*up,0,-s*(.1+.12*lift))
