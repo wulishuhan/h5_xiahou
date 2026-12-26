@@ -102,7 +102,7 @@ try{
  const boss=await p.evaluate(()=>bossState());console.log(boss);assert.ok(boss[0]===100&&boss[1]<boss[2]&&boss[3]==='riposte')
  await shot('evade-duel-cut')
  console.log('evade OK')
- const run=await p.evaluate(()=>campaignTest());console.log(run);assert.equal(run[2],10);assert.equal(run[3],103);assert.ok(run[1]>0)
+ const run=await p.evaluate(()=>campaignTest());console.log(run);assert.equal(run[2],10);assert.equal(run[3],222);assert.ok(run[1]>0)
  assert.deepEqual(errors,[])
 }finally{await b.close()}
 })()

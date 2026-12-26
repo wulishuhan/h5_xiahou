@@ -25,7 +25,7 @@ window.run=(useSkill)=>{
  assert.equal(results[0][1],0)
  assert.ok(results[1][1]>0)
  assert.equal(results[1][2],10)
- assert.equal(results[1][3],103)
+ assert.equal(results[1][3],222)
  assert.ok(results[1][4]>0)
  }finally{await browser.close()}
 })()

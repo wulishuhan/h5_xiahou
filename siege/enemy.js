@@ -58,13 +58,26 @@ function sculpt(T, type) {
     }
   }
   ring(dark,0,1.579,0,.257,.2,.38)
-  ring(iron,0,1.78,0,.142,.32,.237)
+  shape(new T.SphereGeometry(1,16,7,0,Math.PI*2,0,Math.PI*.5).scale(.332,.249,.272),iron,0,1.676,0)
+  for(let j=0;j<4;j++){
+    const band=new T.TorusGeometry(.334,.014,4,16,Math.PI)
+    band.scale(1,.756,.82).rotateY(j*Math.PI/4)
+    shape(band,trim,0,1.676,0)
+  }
   ring(trim,0,1.676,0,.32,.333,.041)
   ring(trim,0,1.91,0,.067,.114,.068)
   gem(cloth,0,1.933,-.075,.086,.08,.178)
   gem(trim,0,1.728,.243,.067,.139,.04)
   gem(bone,0,1.49,.174,.173,.121,.066)
   for(const s of [-1,1]){
+    for(let j=0;j<3;j++){
+      const r=.25+j*.017
+      box(j===2?trim:iron,s*r,1.635-j*.077,-.104,.105,.091,.335,s*.16)
+    }
+    if(swift){
+      gem(trim,s*.28,1.78,-.096,.052,.123,.124)
+      ring(steel,s*.348,1.891,-.16,0,.077,.33,-s*.55,-.56)
+    }
     box(iron,s*.218,1.522,.037,.102,.272,.286,.21*s)
     box(dark,s*.055,1.438,.194,.02,.071,.024)
     box(trim,s*.106,1.641,.211,.174,.029,.041,s*.26)
@@ -93,10 +106,24 @@ function sculpt(T, type) {
     for(let j=0;j<4;j++)box(cloth,(j-1.5)*.095,1.73,-.35-j*.065,.081,.076,.82,.23,-.33)
   }else{
     ring(trim,0,1.92,0,.084,.12,.11)
-    for(let i=0;i<6;i++)gem(i<2?0xd3472f:cloth,.02*i,2.01+.093*Math.sin(i*.62),-.071*i,.082,.119,.118)
   }
   fitHead(crown)
   part('body')
+  if(!king&&!swift){
+    for(const s of [-1,0,1]){
+      const path=new T.CatmullRomCurve3([new T.Vector3(),new T.Vector3(s*.065,.21,-.08),
+        new T.Vector3(s*.078,.25,-.33),new T.Vector3(s*.052,.119,-.57),
+        new T.Vector3(s*.036,-.15+Math.abs(s)*.12,-.76)])
+      const plume=new T.TubeGeometry(path,10,.065,6,false),a=plume.attributes.position
+      for(let i=0;i<a.count;i++){
+        const t=Math.floor(i/7)/10
+        const q=new T.Vector3().fromBufferAttribute(a,i).lerp(path.getPointAt(t),t**4)
+        a.setXYZ(i,q.x,q.y,q.z)
+      }
+      shape(plume,s?0xae2232:0xff5c31,0,0,0)
+    }
+    part('plume')
+  }
   for(const s of [-1,1]){
     box(jade,.099*s,1.589,.223,.143,.052,.042,s*.26)
     gem(0xe5fffd,.088*s,1.589,.25,.025,.021,.009)
@@ -126,9 +153,20 @@ function sculpt(T, type) {
       const len = king ? 1.26 : swift ? .53 : .86
       box(trim,0,-.48,.22,.073,.073,.597)
       box(trim,0,-.48,.448,.088,.336,.083)
-      box(steel,0,-.48,.45+len*.4,.071,.177,len*.81)
-      box(king?0xff69ef:iron,0,-.43,.45+len*.4,.077,.056,len*.81)
-      gem(steel,0,-.48,.45+len*.8,.046,.091,len*.21)
+      // Tapered sabre with a raised spine and a separate polished cutting edge.
+      for(let i=0;i<6;i++){
+        const t=i/6,u=(i+1)/6
+        const point=(v,h,w)=>[w*(1-v**6),-.48+.17*v*v+h*(1-v**6),.45+len*v]
+        for(const sign of [-1,1]){
+          for(const [lo,hi,w1,w2,col] of [[-.104,-.043,0,.044,0xf1ffff],[-.043,.059,.044,.036,steel],[.059,.092,.036,0,iron]]){
+            const corners=[point(t,lo,w1*sign),point(u,lo,w1*sign),point(u,hi,w2*sign),point(t,hi,w2*sign)]
+            const g=new T.BufferGeometry()
+            g.setAttribute('position',new T.Float32BufferAttribute(corners.flat(),3))
+            g.setIndex(sign<0?[0,1,2,0,2,3]:[0,2,1,0,3,2])
+            shape(g,col,0,0,0)
+          }
+        }
+      }
       if(king){
         for(let j=0;j<4;j++)gem(trim,0,-.392,.57+j*.19,.057,.118,.081)
         box(0xcb40aa,0,-.5,1.05,.08,.055,1.15)
@@ -178,6 +216,7 @@ export function enemy(T,type='grunt') {
     return mesh
   }
   add(torso,'body'); add(torso,'eyes')
+  const plume=geo.plume?add(torso,'plume',0,2.02):null
   const arms = [add(torso,'right',-.409,1.249),add(torso,'left',.409,1.249)]
   const shaft=sentinel?add(torso,'halberd'):null
   const legs = [add(root,'leg',-.154,.665),add(root,'leg',.154,.665)]
@@ -193,6 +232,7 @@ export function enemy(T,type='grunt') {
     const lift=attack?Math.min(1,attack*2.6):0
     const cut=attack?Math.max(0,(attack-.76)/.24):recovery
     const recoil=Math.min(1,Math.max(0,hit/.19)),up=air>0?Math.sin(air*Math.PI/.62):0
+    if(plume)plume.rotation.set(.18*step-.32*cut+.15*recoil,.17*Math.sin(phase*.52)+.48*lift-.51*cut,0)
     torsoPivot.position.y=.86+(moving?Math.abs(step)*.095:.022*Math.sin(time*3+offset))+up*1.39-.123*lift
     const side=root.userData.struck||1
     torsoPivot.rotation.set((swift?.28:.12)+.24*cut-.18*lift-.47*recoil-.74*up,

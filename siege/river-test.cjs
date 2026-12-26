@@ -95,7 +95,7 @@ try{
  await p.click('#closeLords')
  const result=await p.evaluate(()=>completeRun())
  console.log(result)
- assert.equal(result[3],103);assert.ok(result[1]>0)
+ assert.equal(result[3],222);assert.ok(result[1]>0)
  assert.deepEqual(errors,[])
 }finally{await b.close()}
 })()

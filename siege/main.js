@@ -77,6 +77,35 @@ let keys={},foes=[],pool=[],target,goal,move,press,lastTap,freeze=0,stamina,earn
 let yaw=0,pitch=0,zoom=1,previous='intro',preview=null,trialTime=0
 const forward=V(0,0,-1),dashDir=V(),pointers=new Map(),disk=new T.CircleGeometry(1,32)
 const marker=circle(world,.49,0xffcc67)
+// Keep uncleared camps visible before their squads enter combat.
+const standards=Array.from({length:Math.max(...battles.map(b=>b.posts.length))},()=>{
+  const pole=new T.Group()
+  const brass=new T.MeshStandardMaterial({color:0xe6ae54,metalness:.48,roughness:.45})
+  const shaft=new T.Mesh(new T.CylinderGeometry(.037,.064,3.45,8),brass)
+  shaft.position.y=1.72
+  const tip=new T.Mesh(new T.OctahedronGeometry(.16),brass)
+  tip.scale.y=2;tip.position.y=3.53
+  const cloth=new T.PlaneGeometry(1.48,.96,10,2).translate(.74,2.74,0)
+  const pos=cloth.attributes.position
+  const flag=new T.Mesh(cloth,new T.MeshBasicMaterial({color:0xcb3523,side:T.DoubleSide}))
+  const badge=new T.Mesh(new T.OctahedronGeometry(.25),new T.MeshBasicMaterial({color:0xffcf61}))
+  badge.scale.set(1,1.36,.24);badge.position.set(.55,2.74,.09)
+  const glow=new T.Mesh(new T.RingGeometry(1.08,1.15,40),new T.MeshBasicMaterial({color:0xffb03b,transparent:true,depthWrite:false}))
+  glow.rotation.x=-Math.PI/2;glow.position.y=.08
+  pole.add(shaft,tip,flag,badge,glow);world.add(pole);pole.visible=false
+  return post=>{
+    pole.visible=!!post
+    if(!post)return
+    pole.position.copy(post.pos)
+    glow.material.opacity=.68+.26*Math.sin(time*4)
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i)
+      pos.setZ(i,.17*x*Math.sin(time*5-x*5))
+    }
+    badge.position.z=.06+.09*Math.sin(time*5-2.75)
+    pos.needsUpdate=true
+  }
+})
 const store=armory((gear,skill)=>{
   preview=skill;trialTime=0;fx.clear();ink.outfit(...gear)
 })
@@ -100,7 +129,7 @@ function takeBoon(kind){
 }
 $('ward').onclick=()=>takeBoon('ward')
 $('gust').onclick=()=>takeBoon('gust')
-let checkpoint=0,reserves=0
+let checkpoint=0,posts=[]
 const routes=campaign($,index=>{
   checkpoint=index;challenge=launchDuel=-1
   mode='intro';$('start').click()
@@ -127,7 +156,7 @@ function clearField(){
   bossFx.clear()
   counter=threat=null;combatZoom=1
   tale.reset();leapWait=guardWait=ward=gust=0;boon=false;$('boons').hidden=true
-  danger.reset();reserves=0
+  danger.reset();posts=[]
   pending=-1
   for(const f of [...foes,...corpses])retire(f)
   motion.reset();corpses.length=0;trail.clear();objective=null;routeActive=false;finish=settle=flinch=foot=zoomKick=0;kick.set(0,0,0)
@@ -356,26 +385,33 @@ function spawn(){
   tone(110,.55)
   pending=here.boss
   arrivalDelay=0
-  const total=here.units-(pending>=0?1:0)
-  reserves=wave>=5?Math.floor(total/2):0
-  deploy(here,total-reserves,false)
+  posts=here.posts.map(([x,z,count,title])=>({pos:V(x,0,z),count,title}))
+  deploy(here,here.first,false)
+}
+function engagePost(post){
+  posts.splice(posts.indexOf(post),1)
+  if(objective){objective=null;goal=null;routeActive=false}
+  announce(post.title+' · '+post.count+' 名伏兵',1.25)
+  deploy(post.pos,post.count,true)
 }
 function deploy(here,count,second){
   for(let i=0;i<count;i++){
-    const sentry=i===0&&!second&&[3,5,7,9].includes(wave)
-    const axeman=i===2&&!second&&[4,6,8,10].includes(wave)
-    const f=placeEnemy(axeman?'reaver':sentry?'sentinel':wave>1&&i%2?'runner':'grunt')
+    const sentry=i===0&&([3,5,7,9].includes(wave)||second&&wave===1&&posts.length===1)
+    const axeman=i===2&&([4,6,8,10].includes(wave)||second&&wave===2)
+    const f=placeEnemy(axeman?'reaver':sentry?'sentinel':(wave>1||second)&&i%2?'runner':'grunt')
     const angle=i*Math.PI*2/count
     const bridge=wave===2||wave===6
     f.pos.set(here.x+(bridge?2.1:0)+Math.sin(angle)*(bridge?5.35:7.5),0,here.z-Math.cos(angle)*(bridge?3.95:5.7))
-    if(wave>=5){
+    if(second){
+      const a=angle+wave*.71
+      f.pos.set(here.x+Math.sin(a)*(bridge?3:4.9),0,here.z-Math.cos(a)*(bridge?3.8:4.2))
+    }else if(wave>=5){
       const flank=wave===5||wave===9
       if(flank||bridge){
-        const side=second?-1:1
-        f.pos.set(p.x+side*(5.7+(i%2)*1.6),0,p.z+(i-(count-1)/2)*(bridge?1.8:1.65))
-      }else f.pos.set(p.x+Math.sin(angle+(second?.55:0))*6,0,p.z-Math.cos(angle+(second?.55:0))*5)
+        f.pos.set(p.x+5.7+(i%2)*1.6,0,p.z+(i-(count-1)/2)*(bridge?1.8:1.65))
+      }else f.pos.set(p.x+Math.sin(angle)*6,0,p.z-Math.cos(angle)*5)
     }
-    if(f.pos.distanceTo(p)<3.15)f.pos.x+=3.7
+    if(f.pos.distanceTo(p)<3.15)f.pos.x+=f.pos.x<p.x?-3.7:3.7
     bound(f.pos)
     fx.pulse(f.pos,1.2,0x7affdd)
   }
@@ -766,10 +802,12 @@ function updateHUD(){
   $('health').style.width=100*hp/store.hp+'%'
   $('stamina').style.width=stamina+'%'
   $('hp').textContent=hp+' / '+store.hp
-  $('wave').textContent=(objective?'前往 '+battles[wave].title:battles[Math.max(0,wave-1)].title)+' · '+Math.min(battles.length,wave+(objective?1:0)||1)+' / '+battles.length
-  map(p,foes,objective,wave)
+  const here=battles[Math.max(0,wave-1)],post=posts.find(a=>a.pos===objective)
+  $('wave').textContent=objective&&!post?'前往 '+battles[wave].title:
+    here.title+' · '+(wave&&challenge<0&&!foes[0]?.boss?'清剿 '+(here.posts.length+1-posts.length)+' / '+(here.posts.length+1):'第 '+(wave||1)+' 关')
+  map(p,foes,objective,wave,posts)
   $('march').hidden=!objective||link>0||move?.name==='hold'||settle>0
-  if(objective)$('march').textContent='前往 '+battles[wave].title+'   '+Math.ceil(p.distanceTo(objective))+' 步  ›'
+  if(objective)$('march').textContent='前往 '+(post||battles[wave]).title+'   '+Math.ceil(p.distanceTo(objective))+' 步  ›'
   $('kills').textContent='斩敌 '+kills+'　铜钱 +'+earned
   $('combo').textContent=combo>1?combo+' 连击':''
   $('energy').textContent=energy>=100?'':energy+'%'
@@ -860,7 +898,11 @@ function tick(dt){
   if(objective){
     settle-=dt
     if(!routeActive&&settle<=0&&settle>-2){routeActive=true;goal=objective.clone();settle=-3}
-    if(p.distanceTo(objective)<5.85&&settle<=0)spawn()
+    if(!posts.length&&p.distanceTo(objective)<5.85&&settle<=0)spawn()
+  }
+  if(posts.length&&foes.length<=4){
+    const near=posts.find(a=>p.distanceTo(a.pos)<(objective?6.2:4.2))
+    if(near)engagePost(near)
   }
   if(foes[0]?.duel?.phase==='intro'){
     lordStep(foes[0],p,time,dt,bossApi)
@@ -997,9 +1039,11 @@ function tick(dt){
   }
   if(wave&&!foes.length&&!objective&&!finish){
     danger.reset()
-    if(reserves){
-      announce('伏兵 · '+battles[wave-1].tip,1.15)
-      deploy(battles[wave-1],reserves,true);reserves=0
+    if(posts.length){
+      hp=hp>0?Math.min(store.hp,hp+18):0
+      objective=posts.reduce((a,b)=>p.distanceTo(a.pos)<p.distanceTo(b.pos)?a:b).pos
+      settle=.95
+      announce('据点已清　·　橙点可自由选攻',.94)
     }else if(pending>=0){
       // Let the killing stroke, debris and knockback finish before the close-up.
       if(!arrivalDelay)arrivalDelay=Math.min(.74,Math.max(.48,(move?.duration||0)-(move?.t||0)+.08))
@@ -1202,6 +1246,7 @@ function frame(ms){
     if($('sky').style.filter!==filter)$('sky').style.filter=filter
     if(playing){
       ambience(time,p,foes)
+      standards.forEach((paint,i)=>paint(posts[i]))
       const look=V(clamp(p.x+(routeActive?2.42:.33),-13,east-4),.27,clamp(p.z-1.14,-13.25,12))
       const duel=foes.find(f=>f.boss)
       const giant=duel&&[2,3,5].includes(duel.duel.id)
@@ -1209,7 +1254,7 @@ function frame(ms){
       const diving=duel?.duel.move==='skyfall'&&(duel.duel.casting||duel.duel.action)
       if(giant)look.y+=high?1.47:.58
       focus.lerp(look,1-Math.exp(-dt*(p.distanceTo(focus)>4.1?14:9)))
-      const framing=duel?clamp(1.035+.035*(duel.pos.distanceTo(p)-3),1.035,1.30)+(diving?.26:high?.12:giant?.06:0):routeActive?1.076:.96
+      const framing=duel?clamp(1.14+.032*(duel.pos.distanceTo(p)-3),1.14,1.38)+(diving?.26:high?.12:giant?.06:0):routeActive?1.56:1.4+Math.min(foes.length,10)*.015
       combatZoom+=((counter?(high?1.05:.88):framing)-combatZoom)*(1-Math.exp(-dt*6))
       const z=combatZoom-zoomKick*.29
       if(duel){

@@ -1,17 +1,20 @@
 export const sections=[[-17,17,13.3],[17,36,5.2],[36,70,15.7],[70,78,5.9],[78,110,12.3],
   [110,115,5],[115,142,10],[142,168,5.4],[168,195,12],[195,199,4],[199,222,9],[222,226,5],[226,254,11],[254,258,5],[258,288,13]]
 export const battles=[
-  [0,0,'落雪驿',7,-1,'雪原遭遇'],
-  [27,0,'断魂桥',7,0,'霜獠突阵'],
-  [53,-6,'赤旗营',10,1,'赤翎火阵'],
-  [94,-2,'烬夜关',8,2,'鬼王镇关'],
-  [128,-3,'青篁道',12,-1,'两翼伏兵'],
-  [155,0,'沉舟渡',9,3,'断潮双钳'],
-  [181,-4,'熔铁谷',12,-1,'落火围城'],
-  [210,-2,'焚灯寺',11,4,'金羽梵焰'],
-  [240,-3,'葬剑陵',14,-1,'雷池伏兵'],
-  [272,-4,'无明殿',13,5,'苍龙镇殿']
-].map(([x,z,title,units,boss,tip],i)=>({x,z,title,units,boss,tip,number:'壹贰叁肆伍陆柒捌玖拾'[i],hazard:i>=8?'thunder':i>=6?'fire':null}))
+  [0,0,'落雪驿',7,-1,'雪原遭遇',[[-10,-8,7,'西坡'],[-7,9,8,'南哨'],[11,-4,8,'东寨']]],
+  [24,0,'断魂桥',7,0,'霜獠突阵',[[33,0,7,'桥头']]],
+  [46,-4,'赤旗营',7,1,'赤翎火阵',[[51,9,7,'粮场'],[62,-8,8,'主帐']]],
+  [88,-2,'烬夜关',8,2,'鬼王镇关',[[95,8,8,'南墙'],[104,-6,8,'城楼']]],
+  [123,-3,'青篁道',6,-1,'两翼伏兵',[[129,7,7,'竹径'],[137,-5,8,'林口']]],
+  [150,0,'沉舟渡',7,3,'断潮双钳',[[162,0,8,'东渡口']]],
+  [174,-4,'熔铁谷',6,-1,'落火围城',[[181,8,7,'炉台'],[190,-6,8,'北坡']]],
+  [205,-2,'焚灯寺',7,4,'金羽梵焰',[[215,5,8,'灯楼'],[218,-6,7,'正殿']]],
+  [232,-3,'葬剑陵',7,-1,'雷池伏兵',[[239,7,8,'碑林'],[249,-6,8,'剑冢']]],
+  [265,-4,'无明殿',7,5,'苍龙镇殿',[[272,8,8,'祭坛'],[282,-5,9,'殿前']]]
+].map(([x,z,title,first,boss,tip,posts],i)=>({
+  x,z,title,first,boss,tip,posts,units:first+posts.reduce((n,a)=>n+a[2],0)+Number(boss>=0),
+  number:'壹贰叁肆伍陆柒捌玖拾'[i],hazard:i>=8?'thunder':i>=6?'fire':null
+}))
 const narrow=sections.filter(s=>s[2]<6),reverse=[...narrow].reverse()
 export const east=sections.at(-1)[1]
 export function limit(v,prevX){
@@ -39,7 +42,7 @@ export function pathTo(from,to){
 }
 export function routeDisplay(canvas){
   const c=canvas.getContext('2d')
-  return (player,foes,objective,wave)=>{
+  return (player,foes,objective,wave,posts)=>{
     const start=Math.min(east-127,Math.max(-17,player.x-51))
     const X=x=>(x-start)*1.78+9,Y=z=>39+z*1.74
     c.clearRect(0,0,246,78)
@@ -59,6 +62,7 @@ export function routeDisplay(canvas){
       c.beginPath();c.arc(Math.min(234,Math.max(11,X(v.x))),Y(v.z),r,0,Math.PI*2)
       c.fillStyle=col;c.fill();c.strokeStyle='#101021';c.stroke()
     }
+    for(const post of posts)dot(post.pos,3.8,'#ff942b')
     if(objective)dot(objective,4,'#ffdc56')
     for(const f of foes)dot(f.pos,f.boss?4.8:2.75,f.boss?'#fdb2ff':'#ff674b')
     dot(player,4.3,'#59fff2')
