@@ -161,7 +161,7 @@ function clearField(){
   for(const f of [...foes,...corpses])retire(f)
   motion.reset();corpses.length=0;trail.clear();objective=null;routeActive=false;finish=settle=flinch=foot=zoomKick=0;kick.set(0,0,0)
   foes=[];marker.visible=false;fx.clear()
-  move=goal=target=press=lastTap=null;keys={};stage=link=freeze=0
+  buffered=move=goal=target=press=lastTap=null;keys={};stage=link=freeze=0
 }
 $('look').disabled=$('shopOpen').disabled=true
 const loader=new GLTFLoader()
@@ -231,7 +231,7 @@ Promise.all([bytes,fieldBytes,reaverBytes].map(b=>loader.parseAsync(b.buffer,'')
 }).catch(err=>{$('menu').classList.add('failed');$('desc').textContent='模型读取失败';console.error(err)})
 
 function menu(title,desc,button,state){
-  mode=state;keys={};press=lastTap=null
+  mode=state;keys={};buffered=press=lastTap=null
   $('practice').hidden=$('look').hidden=$('shopOpen').hidden=state==='pause'
   $('quit').hidden=state!=='pause'&&!(state==='end')
   $('title').textContent=title;$('desc').textContent=desc;$('startLabel').textContent=button
@@ -459,7 +459,7 @@ function placeEnemy(type,id=-1){
 }
 function spawnLord(id){
   counter=threat=null
-  goal=target=move=lastTap=press=null;link=stage=flinch=0;trail.clear()
+  buffered=goal=target=move=lastTap=press=null;link=stage=flinch=0;trail.clear()
   pending=-1
   const f=placeEnemy('lord'+id,id)
   danger.reset()
@@ -476,7 +476,17 @@ function spawnLord(id){
 
   announce('',0)
 }
-function stick(){return V(+!!keys.KeyD-!!keys.KeyA,0,+!!keys.KeyS-!!keys.KeyW).normalize()}
+function stick(){
+  const x=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
+  const z=Number(!!(keys.KeyS||keys.ArrowDown))-Number(!!(keys.KeyW||keys.ArrowUp))
+  if(x||z)return V(x,0,z).normalize()
+  // Holding the secondary button steers continuously as the camera moves.
+  if(press?.steer){
+    const dest=hitGround(press)
+    if(dest&&dest.distanceToSquared(p)>.16)return dest.sub(p).normalize()
+  }
+  return V()
+}
 function aim(){
   const direction=stick()
   if(!direction.lengthSq()&&(target||goal))direction.subVectors(target?.pos||goal,p).normalize()
@@ -484,17 +494,39 @@ function aim(){
 }
 const basics=['cut','back','spin']
 const skills=['fire','wolf','storm']
+let buffered=null
+const bufferTime=.16
 function act(name,duration){
-  counter=null
+  buffered=counter=null
   move={name,t:0,duration,fired:false,lunged:0}
   if(['cut','back','spin','rise','cleave','fire'].includes(name))sound('cut')
 }
-function available(){return mode==='play'&&(!move||basics.includes(move.name))}
+function available(){return mode==='play'&&(!move||!move.ex&&basics.includes(move.name))}
+// Only the most recent command survives. Recheck resources and cooldown on execution.
+function waitForAction(kind){
+  if(available())return 0
+  if(!move)return Infinity
+  const defend=kind==='roll'||kind==='parry'
+  if(move.name==='hold')return defend||kind==='drive'?0:Infinity
+  let end=move.duration
+  if(defend&&!counter){
+    if(move.name==='vault')end*=.69
+    else if(move.name==='wolf'||move.name==='drive')end*=.78
+    else if(move.ex||move.name==='riposte'||skills.includes(move.name))end*=Math.max(.52,(contacts[move.name]||.31)+.08)
+  }
+  return Math.max(0,end-move.t)
+}
+function ready(kind,run,cooldown=0){
+  if(mode!=='play'||hp<=0||finish||foes[0]?.duel?.phase==='intro')return false
+  const delay=Math.max(waitForAction(kind),cooldown)
+  if(delay<=0)return true
+  if(delay<=bufferTime)buffered={run,left:bufferTime}
+  return false
+}
 function dash(dir=aim(),drive=false){
-  if(!available()&&!(mode==='play'&&move?.name==='hold'))return
   const cost=drive?38:18
-  if(foes[0]?.duel?.phase==='intro'||finish>0)return
   if(stamina<cost){announce('气力不足',.7);return}
+  if(!ready(drive?'drive':'roll',()=>dash(dir,drive)))return
   const incomingHit=!drive&&immune<=0&&flinch<=0?warning(foes,p):null
   stamina-=cost
   dashDir.copy(dir.lengthSq()?dir:forward).normalize();forward.copy(dashDir)
@@ -537,11 +569,10 @@ function returnCut(){
   sound('cut')
   return true
 }
-$('returnCut').onclick=returnCut
 function art(name){
-  if(!available()||foes[0]?.duel?.phase==='intro'||!foes.length||finish>0)return
+  if(!foes.length)return
   const leap=name==='vault'
-  if(leap?leapWait>0:guardWait>0)return
+  if(!ready(name,()=>art(name),leap?leapWait:guardWait))return
   const near=target?.hp>0?target:closest()
   if(!near)return
   const dir=stick()
@@ -565,6 +596,10 @@ function charge(){
 }
 function follow(){
   if(returnCut())return true
+  if(move?.ex&&stage<3&&move.duration-move.t<=bufferTime){
+    buffered={run:follow,left:bufferTime}
+    return true
+  }
   if(link>0&&link<=.46&&stage<3){
     stage++;link=0;act(stage===2?'rise':'spin',.52)
     move.ex=true;immune=.68
@@ -652,7 +687,7 @@ function strike(action){
   }
 }
 function burst(){
-  if(!available()||energy<100)return
+  if(energy<100||!ready('burst',burst))return
   const skill=store.gear[2]
   routeActive=false;energy=0;immune=.96;link=stage=0;goal=target=null
   announce(store.skill,1);sound('cast')
@@ -781,7 +816,7 @@ function advance(dt){
     }
   }
   if(u===1){
-    if(m.ex&&stage<3)link=.84
+    if(m.ex&&stage<3)link=.46
     else if(m.ex)stage=0
     move=null
   }
@@ -816,11 +851,11 @@ function updateHUD(){
   $('dash').disabled=stamina<18
   for(const [key,wait] of [['vault',leapWait],['parry',guardWait]]){
     const btn=$(key)
-    btn.disabled=wait>0||!foes.length
+    btn.disabled=wait>bufferTime||!foes.length
     btn.querySelector('i').textContent=wait>0?wait.toFixed(1):''
   }
   if(notice<=0)$('notice').textContent=''
-  $('timing').textContent=move?.name==='hold'?'蓄力 · 按住不放':link>0?(link<=.46?'点按追击！':'金圈合拢时点按'):''
+  $('timing').textContent=move?.name==='hold'?'蓄力 · 按住不放':link>0?'点按追击！':''
   const boss=foes.find(f=>f.boss)
   updateLordHud($,boss)
   if(challenge>=0)$('kills').textContent='将魂录　·　单挑'
@@ -841,7 +876,7 @@ function aftermath(dt){
   }
 }
 function takeHit(f,base){
-  if(immune>0||hp<=0)return
+  if(hp<=0)return
   if(move?.name==='parry'&&move.t<=.34){
     if(f.pos.distanceTo(p)>.01)forward.subVectors(f.pos,p).normalize()
     act('riposte',.53);immune=.72;freeze=.089;flinch=0
@@ -855,6 +890,7 @@ function takeHit(f,base){
     announce('见切 · 反斩',.86);tone(1180,.46,410,.16,'triangle')
     return
   }
+  if(immune>0)return
   const amount=Math.round(base*(store.gear[1]===2?.8:1))
   hp=Math.max(0,hp-amount);immune=.55;sound('heavy')
   heavyHit=!!f.boss||f.type==='runner'||f.type==='sentinel'||f.type==='reaver'
@@ -913,11 +949,21 @@ function tick(dt){
   const climate=battles[wave-1]?.hazard
   if(climate&&challenge<0&&foes.length)danger.tick(dt,p,climate)
   if(target?.hp<=0)target=null
+  if(buffered){
+    const cmd=buffered
+    buffered=null
+    cmd.run()
+    if(buffered){
+      buffered.left=cmd.left-dt
+      if(buffered.left<0)buffered=null
+    }
+  }
   if(press&&!press.used&&(press.age+=dt)>=.18){
     press.used=true;charge()
   }
   if(!['roll','drive'].includes(move?.name))stamina=Math.min(100,stamina+dt*(store.gear[1]===1?20:14))
   let dir=stick()
+  const manual=dir.lengthSq()>0
   if(dir.lengthSq()){goal=target=null;routeActive=false;settle=-3}
   const nearest=target||closest()
   if(goal&&goal.distanceTo(p)<.3)goal=null
@@ -925,13 +971,17 @@ function tick(dt){
   if(marker.visible){marker.position.copy(goal||target.pos);marker.position.y=.07}
   if(goal)dir.subVectors(pathTo(p,goal),p).normalize()
   if(target&&target.pos.distanceTo(p)>2.02)dir.subVectors(pathTo(p,target.pos),p).normalize()
-  const moving=dir.lengthSq()>0&&available()&&flinch<=.12
-  const speed=moving?(routeActive?9.55:7.91)*(move?(move.fired?.58:.37):1):0
+  const pullingAway=nearest&&(manual||goal)&&dir.dot(nearest.pos.clone().sub(p))<-.1
+  if(pullingAway&&move&&!move.ex&&basics.includes(move.name)){
+    move=null;trail.clear()
+  }
+  const moving=dir.lengthSq()>0&&available()&&flinch<=.12&&!(press?.pointed&&!press.used&&press.age>.055&&!manual)
+  const speed=moving?(routeActive?9.55:7.91)*(move?(move.fired?.81:.61):1):0
   if(moving){
     push(p,dir,dt*speed)
     if(!move)forward.copy(dir)
   }
-  if(!counter&&!move&&nearest&&p.distanceTo(nearest.pos)<2.6&&link<=0&&flinch<=.12){
+  if(!pullingAway&&!counter&&!move&&nearest&&p.distanceTo(nearest.pos)<2.6&&link<=0&&flinch<=.12){
     forward.subVectors(nearest.pos,p).normalize()
     const index=step++%3
     act(basics[index],[.329,.318,.5][index])
@@ -1104,13 +1154,30 @@ function pinch(){
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
+  const steer=e.button===2&&e.pointerType==='mouse'&&mode==='play'
+  if(e.button!==0&&!steer)return
   if(skipArrival())return
-  if(e.button!==0)return
   const q=local(e)
   if(mode==='play'&&!press){
     canvas.setPointerCapture(e.pointerId)
-    const used=follow()
-    press={...q,age:0,used,id:e.pointerId}
+    if(steer){
+      goal=target=lastTap=null;routeActive=false;settle=-3
+      press={...q,id:e.pointerId,age:0,used:true,steer:true}
+      return
+    }
+    const last=lastTap
+    lastTap=null
+    if(follow())return
+    const repeat=last&&last.kind===e.pointerType&&e.timeStamp-last.at<285&&
+      Math.hypot(last.x-q.x,last.y-q.y)<(e.pointerType==='touch'?90:64)
+    if(repeat){
+      const dest=hitGround(q)
+      dash(dest?dest.sub(p).normalize():aim())
+      return
+    }
+    // Dispatch on contact. Recasting on release would move the goal with the camera.
+    point(q)
+    press={...q,age:0,used:false,pointed:true,id:e.pointerId}
   }else if(mode==='inspect'||mode==='dojo'){
     canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,q)
     canvas.style.cursor='grabbing'
@@ -1119,16 +1186,22 @@ canvas.onpointerdown=e=>{
 function swipe(q){
   if(!press||press.used)return
   const x=q.x-press.x,z=q.y-press.y
-  if(Math.hypot(x,z)>52){
+  if(Math.hypot(x,z)>44){
     press.used=true;lastTap=null
     dash(V(x,0,z*1.34).normalize(),true)
   }
 }
 canvas.onpointermove=e=>{
-  const q=local(e)
-  if(mode==='play'&&press?.id===e.pointerId){swipe(q);return}
+  if(mode==='play'){
+    if(press?.id!==e.pointerId)return
+    const q=local(e)
+    if(press.steer){press.x=q.x;press.y=q.y}
+    else swipe(q)
+    return
+  }
   const a=pointers.get(e.pointerId)
   if(!a||(mode!=='inspect'&&mode!=='dojo'))return
+  const q=local(e)
   const before=pointers.size===2?pinch():0
   pointers.set(e.pointerId,q)
   if(before)zoom=clamp(zoom*pinch()/before,.67,3)
@@ -1141,20 +1214,14 @@ canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{
   pointers.delete(e.pointerId)
   if(mode==='inspect'||mode==='dojo')canvas.style.cursor='grab'
   if(mode!=='play'||e.pointerId!==press?.id)return
-  const q=local(e)
   if(e.type==='pointerup'){
+    const q=local(e)
     swipe(q)
     if(press&&!press.used){
-      const last=lastTap
-      if(last&&e.timeStamp-last.at<305&&Math.hypot(last.x-q.x,last.y-q.y)<104){
-        const dest=hitGround(q)
-        dash(dest?dest.sub(p).normalize():aim());lastTap=null
-      }else{
-        point(q);lastTap={...q,at:e.timeStamp}
-      }
+      lastTap={...q,at:e.timeStamp,kind:e.pointerType}
     }
-  }
-  if(move?.name==='hold')move=null
+  }else if(press.pointed&&!press.used)goal=target=null
+  if(move?.name==='hold'&&!press?.steer&&!keys.KeyF)move=null
   press=null
 }
 canvas.onwheel=e=>{
@@ -1162,18 +1229,38 @@ canvas.onwheel=e=>{
   e.preventDefault()
   zoom=clamp(zoom*Math.exp(-e.deltaY*.0012),.67,3)
 }
-$('vault').onclick=()=>art('vault')
-$('parry').onclick=()=>art('parry')
-$('dash').onclick=()=>dash()
-$('burst').onclick=burst
+// Fire on contact so a held button never delays an evade. A detail-zero click
+// still activates the button from keyboard, assistive tools and .click().
+function combatButton(id,run){
+  const button=$(id)
+  const trigger=()=>{
+    if(button.disabled||mode!=='play')return
+    lastTap=null
+    run()
+  }
+  button.onpointerdown=e=>{
+    if(e.button!==0)return
+    e.preventDefault()
+    trigger()
+  }
+  button.onclick=e=>{if(e.detail===0)trigger()}
+}
+combatButton('vault',()=>art('vault'))
+combatButton('parry',()=>art('parry'))
+combatButton('dash',()=>dash())
+combatButton('burst',burst)
+combatButton('returnCut',returnCut)
 onkeydown=e=>{
+  if(mode==='play'&&(e.code==='Space'||e.code.startsWith('Arrow')))e.preventDefault()
   if(e.repeat)return
   if(e.code==='Escape'){pause();return}
   if(mode!=='play')return
-  if(skipArrival())return
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(skipArrival()&&!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)&&!e.code.startsWith('Arrow'))return
   if(boon&&(e.code==='Digit1'||e.code==='Digit2'))return takeBoon(e.code==='Digit1'?'ward':'gust')
   keys[e.code]=true
-  if(e.code==='Space'){e.preventDefault();dash()}
+  lastTap=null
+  if(e.code==='Space')dash()
   if(e.code==='KeyE')burst()
   if(e.code==='KeyR')art('parry')
   if(e.code==='KeyG')art('vault')

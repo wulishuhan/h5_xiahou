@@ -3,6 +3,8 @@ const TAU=Math.PI*2
 const ring=new T.RingGeometry(.94,1,72)
 export function circle(parent,r,color,alpha=1,geo=ring){
   const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,opacity:alpha,depthWrite:false,side:T.DoubleSide}))
+  // Each indicator is a single flat surface, never two overlapping shells.
+  m.material.forceSinglePass=true
   m.rotation.x=-Math.PI/2
   m.scale.setScalar(r)
   m.position.y=.04
@@ -34,33 +36,52 @@ const swoosh=[ribbon(4.15,.32,0),ribbon(4.22,.058,0),ribbon(3.7,.022,.064)]
 const cuts=[ribbon(2.82,.139,0),ribbon(2.56,.019,.009),ribbon(1.9,.009,.069)]
 export function effects(scene,camera,canvas){
   const jobs=[],labels=[],bits=[],ctx=canvas.getContext('2d'),tmp=new T.Vector3()
+  // Pulses and blade ribbons share geometry. Reuse their material/program
+  // bindings across hits, but detach idle meshes from the scene traversal.
+  const free=new Map([ring,...cuts,...swoosh].map(g=>[g,[]]))
+  function acquire(g,color){
+    let m=free.get(g).pop()
+    if(!m){
+      m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:g!==ring,side:T.DoubleSide,
+        transparent:true,depthWrite:false,blending:g===ring?T.NormalBlending:T.AdditiveBlending}))
+      m.material.forceSinglePass=true
+    }
+    m.material.color.set(color)
+    m.material.opacity=1
+    m.scale.setScalar(1)
+    scene.add(m)
+    return m
+  }
+  function release(m){
+    scene.remove(m)
+    const pool=free.get(m.geometry)
+    if(pool.length<24)pool.push(m)
+    else m.material.dispose()
+  }
   function clear(){
-    for(const j of jobs){scene.remove(j.m);j.m.material.dispose()}
+    for(const j of jobs)release(j.m)
     jobs.length=labels.length=bits.length=0
     ctx.clearRect(0,0,1280,720)
   }
   function pulse(pos,r,color,y=.09,d=.4){
-    const m=circle(scene,r,color)
+    const m=acquire(ring,color)
+    m.rotation.x=-Math.PI/2;m.scale.setScalar(r)
     m.position.copy(pos);m.position.y=y
     jobs.push({m,r,d,t:0})
   }
   function slice(pos,angle,r,color,tilt){
     cuts.forEach((g,i)=>{
-      const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,
-        transparent:true,depthWrite:false,color:i===1?0xfffbd4:color,blending:T.AdditiveBlending}))
+      const m=acquire(g,i===1?0xfffbd4:color)
       m.position.copy(pos);m.position.y=1.02
       m.rotation.set(.045,angle,tilt,'YXZ')
-      scene.add(m)
       jobs.push({m,r:r*.89,d:.18+i*.016,t:0,angle,tilt,cut:true,alpha:[.59,.94,.84][i]})
     })
   }
   function slash(pos,angle,r,color,tilt=.2,d=.28,y=1){
     swoosh.forEach((g,i)=>{
-      const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,
-        color:i===1?0xfffcd8:color,blending:T.AdditiveBlending}))
+      const m=acquire(g,i===1?0xfffcd8:color)
       m.position.copy(pos);m.position.y=y
       m.rotation.set(.05,angle,tilt,'YXZ')
-      scene.add(m)
       jobs.push({m,r,d,t:0,angle,tilt})
     })
   }
@@ -104,13 +125,14 @@ export function effects(scene,camera,canvas){
   }
   function eject(pos,kind,color,n,dir,heavy){
     const angle=dir?Math.atan2(dir.x,dir.z):0
+    const tile=kind==='chip'?null:sprite(color,kind==='dust')
     for(let i=0;i<n;i++){
       const dusty=kind==='dust',chip=kind==='chip'
       const spray=dir&&!dusty&&!chip&&i%4!==0
       const a=angle+(Math.random()-.5)*(spray?1.42:TAU)
       const v=(.29+Math.random())*(heavy?14:9)*(dusty?.39:chip?.6:spray?1.32:.86)
       const at=pos.clone();at.y+=dusty||chip?.09:.88+Math.random()*.24
-      bits.push({kind,at,color,x:Math.sin(a)*v,z:Math.cos(a)*v,y:(Math.random()-.17)*(dusty?1.6:chip?6:8),
+      bits.push({kind,at,color,tile,x:Math.sin(a)*v,z:Math.cos(a)*v,y:(Math.random()-.17)*(dusty?1.6:chip?6:8),
         drag:dusty?3:chip?2:5,t:0,d:(dusty?.41:chip?.39:.18)+Math.random()*(dusty?.39:.27),size:Math.random()+.52,rot:a})
     }
     if(bits.length>560)bits.splice(0,bits.length-560)
@@ -150,9 +172,14 @@ export function effects(scene,camera,canvas){
     eject(pos,'chip','#453e4c',24,null,true);dust(pos,18)
   }
   function particles(dt){
-    for(let i=bits.length-1;i>=0;i--){
-      const b=bits[i],u=(b.t+=dt)/b.d
-      if(u>=1){bits.splice(i,1);continue}
+    let alive=0
+    for(let i=0;i<bits.length;i++){
+      const b=bits[i]
+      if((b.t+=dt)<b.d)bits[alive++]=b
+    }
+    bits.length=alive
+    for(let i=alive-1;i>=0;i--){
+      const b=bits[i],u=b.t/b.d
       if(b.kind==='crack'){
         ctx.save();ctx.globalAlpha=Math.min(1,2*(1-u))
         ctx.beginPath();ctx.moveTo(...project(b.at))
@@ -161,7 +188,8 @@ export function effects(scene,camera,canvas){
         ctx.lineWidth=2*(1-u);ctx.strokeStyle=u<.42?'#ffeda6':'#ff651b';ctx.stroke();ctx.restore()
         continue
       }
-      let [x,y]=project(b.at)
+      if(b.kind!=='chip'&&b.kind!=='dust')tmp.copy(b.at).project(camera)
+      const x=(tmp.x+1)*640,y=(1-tmp.y)*360
       if(b.kind==='shock'){
         ctx.save();ctx.translate(x,y);ctx.rotate(b.rot+u*.45)
         ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.82*(1-u)**1.65
@@ -200,12 +228,14 @@ export function effects(scene,camera,canvas){
       b.at.x+=b.x*dt;b.at.z+=b.z*dt;b.at.y+=b.y*dt
       b.x*=air;b.z*=air;b.y-=dt*(b.kind==='dust'?1.35:27)
       if(b.at.y<.04){b.at.y=.04;b.y=Math.abs(b.y)*.34;b.x*=.66;b.z*=.66}
-      const [nx,ny]=project(b.at)
+      tmp.copy(b.at).project(camera)
+      const nx=(tmp.x+1)*640,ny=(1-tmp.y)*360
+      if(nx< -112||nx>1392||ny< -112||ny>832)continue
       ctx.save();ctx.translate(nx,ny);ctx.globalAlpha=1-u*u
       if(b.kind==='dust'){
         const r=b.size*(13+u*33)
         ctx.globalAlpha=.34*(1-u)**1.45;ctx.scale(1,.61);ctx.rotate(b.rot+b.t*.74)
-        ctx.drawImage(sprite(b.color,true),-r,-r,2*r,2*r)
+        ctx.drawImage(b.tile,-r,-r,2*r,2*r)
       }else if(b.kind==='chip'){
         ctx.rotate(b.rot+b.t*11);ctx.scale(b.size,b.size)
         ctx.fillStyle=b.color;ctx.beginPath();ctx.moveTo(-2,4);ctx.lineTo(-4,-2);ctx.lineTo(4,-4);ctx.lineTo(2,2);ctx.fill()
@@ -214,7 +244,7 @@ export function effects(scene,camera,canvas){
         const l=Math.min(56,Math.max(5,Math.hypot(nx-x,ny-y)*.046/Math.max(dt,.003)))
         ctx.rotate(Math.atan2(ny-y,nx-x));ctx.globalCompositeOperation='lighter'
         ctx.scale(1,b.size*(1-.76*u))
-        ctx.drawImage(sprite(b.color,false),-l,-6,l+6,12)
+        ctx.drawImage(b.tile,-l,-6,l+6,12)
       }
       ctx.restore()
     }
@@ -242,7 +272,7 @@ export function effects(scene,camera,canvas){
         m.scale.setScalar(q.r*(1.03-.31*(1-k)**3))
       }else m.scale.setScalar(q.r*(1-.89*(1-k)**2))
       m.material.opacity=q.cut?q.alpha*(1-k**1.45):1-k*k
-      if(k>=1){scene.remove(m);m.material.dispose();jobs.splice(i,1)}
+      if(k>=1){release(m);jobs.splice(i,1)}
     }
     if(!inBattle){
       for(let i=0;i<94;i++){
