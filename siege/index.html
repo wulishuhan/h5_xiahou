@@ -194,6 +194,15 @@ dt{color:var(--gold)}dd{margin:0}
 #dash.instant,#parry.instant{box-shadow:0 0 0 3px #f8e5a9,0 0 20px 5px #ffaa3caa,inset 0 0 24px #ef981644;color:#ffebad}
 #parry.instant{box-shadow:0 0 0 2px #adf4ff,0 0 15px #53d9ffad}
 #help dl{line-height:1.85}
+#map{pointer-events:auto;cursor:pointer}
+#atlasKey{position:absolute;right:345px;top:20px;writing-mode:vertical-rl;font:16px var(--kai);letter-spacing:2px;color:#f2daaa;text-shadow:1px 2px 3px black}
+#atlas{z-index:90;pointer-events:auto;background:radial-gradient(ellipse at center,#102329ed,#090909fa 86%);color:#f5d9a7;font-family:var(--kai)}
+#atlas h2{position:absolute;left:78px;top:28px;margin:0;border-left:4px solid #c34023;padding-left:22px;font-size:34px;letter-spacing:8px}
+#atlas small{position:absolute;right:209px;top:40px;font-size:20px;letter-spacing:2px}
+#atlas button{position:absolute;right:76px;top:28px;font-size:21px;border:1px solid #ae8e58;padding:8px 24px}
+#chart{position:absolute;top:100px;left:72px;width:1136px;height:510px;cursor:crosshair;border-block:1px solid #b9975b75}
+#atlas footer{position:absolute;left:76px;right:76px;bottom:50px;font-size:19px;color:#f6e8ca}
+#atlas footer span{float:right;color:#ccb88e}
 </style>
 <style id="night">
 /* Ink, ash and cinnabar */
@@ -369,7 +378,7 @@ body,#stage{background:#080707}
 #timing{padding:12px 48px;bottom:48px;color:#ffe6a5}
 #combo{right:3%;top:17%;font-size:38px;color:#ffe6ae;letter-spacing:2px;text-shadow:1px 2px #772511,0 2px 8px #080409;isolation:isolate}
 #combo:not(:empty):before{content:"";position:absolute;inset:-7px -26px -8px -22px;z-index:-1;transform:rotate(-5deg);background:var(--wash) center/100% 100%;opacity:.72}
-#map{right:114px;top:17px;width:226px;height:72px;background:linear-gradient(90deg,transparent,#090a13b3 20% 80%,transparent)}
+#map{right:114px;top:17px;width:226px;height:110px;background:linear-gradient(90deg,transparent,#090a13b3 20% 80%,transparent)}
 #hud .top{top:27px;right:34px}
 #pause{width:55px;height:55px;padding:0;border:1px solid var(--brass);border-radius:50%;background:#100f14d9;box-shadow:inset 0 0 0 4px #0b0b10, inset 0 0 0 5px #ad8a5a9c,0 3px 8px #0006}
 #pause:before,#pause:after{display:none}
@@ -522,7 +531,13 @@ body,#stage{background:#080707}
     <div class="meters"><div class="row"><span>朔狼</span><b id="hp"></b></div>
     <div class="track"><div id="health"></div></div><div class="track"><div id="stamina"></div></div></div>
   </div>
-  <canvas width="246" height="78" id="map"></canvas><button class="bevel" id="march" hidden></button><div id="kills"></div><div id="wave"></div><div id="combo"></div><div id="notice" role="status"></div>
+  <canvas width="246" height="78" id="map"></canvas><button id="atlasKey">舆图 · M</button>
+  <section id="atlas" class="layer" hidden>
+    <h2>行军舆图</h2><small id="found"></small><button id="fold">返回</button>
+    <canvas id="chart" width="2272" height="1020"></canvas>
+    <footer><span>点选道路前往　·　手动移动可中断</span><b style="color:#72ffe1">◆</b> 朔狼　　 <b style="color:#ff7054">●</b> 敌军　　 <b style="color:#ffb158">⚑</b> 据点　　 <b style="color:#ffde86">◇</b> 秘藏线索</footer>
+  </section>
+  <button class="bevel" id="march" hidden></button><div id="kills"></div><div id="wave"></div><div id="combo"></div><div id="notice" role="status"></div>
   <div id="bossbar" hidden><i></i><div class="bossTitle"><span id="bossName"></span><span id="bossPhase"></span></div>
     <div class="bossTrack"><div id="bosslife"></div></div><div id="castFill"></div><div id="bossCall"></div></div>
   <div id="timing"></div><button id="returnCut" hidden><b>回身斩</b><small>点按追击　/　F</small><i></i></button>

@@ -2,6 +2,7 @@ import {landmarks} from './landmarks'
 import {snowPine} from './snow-grove'
 import road from './art/road.png'
 import {sections} from './route'
+import {sideLands,atGate} from './side-lands'
 import {courtGates} from './jade-court'
 import court from './art/court.png'
 // The north gate at dusk. World units are metres.
@@ -41,7 +42,7 @@ export function arena(T, scene) {
     if(i===sections.length-1)field.material.color.set(0x729b98)
     scene.add(field)
   }
-  const water=new T.Mesh(new T.PlaneGeometry(408,105),new T.ShaderMaterial({
+  const water=new T.Mesh(new T.PlaneGeometry(408,210),new T.ShaderMaterial({
     uniforms:{clock:{value:0}},
     vertexShader:'varying vec2 uv0;void main(){uv0=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec2 uv0;uniform float clock;
@@ -177,6 +178,7 @@ export function arena(T, scene) {
     for(const s of [-1,1]){
       for(let x=a+.4;x<b;x+=.84+rnd()){
         const z=s*(d+1.03+rnd()*.54),h=.3+rnd()*.89
+        if(atGate(x,z,1.3))continue
         part(x,-1.34,z,1.65,1.5+h,1.23,0x3d5774,rnd()*.25,ball)
         part(x,h*.51,z,1.31,.39,.94,index<5?ice:index<8?0x286659:index<11?0x673125:0x413050,rnd()*.19,ball)
         if(index<5&&rnd()<.55)pine(x,z+s*1.5,s<0?3+rnd()*4:1+rnd()*1.7)
@@ -186,6 +188,7 @@ export function arena(T, scene) {
   for(const x of [-17,17,36,70,78,110]){
     for(let z=-15;z<=15;z+=1.4){
       if(Math.abs(z)<6.6&&x!==-17)continue
+      if(atGate(x,z,1.1))continue
       const y=-.9+rnd()*.65
       part(x,y-1,z,1.2,2.5,1.63,0x3e5773,.17,ball)
       part(x,y+1.19,z,1.12,.43,1.53,0xacc9e7,.18,ball)
@@ -199,14 +202,17 @@ export function arena(T, scene) {
   // Snow post. Broken palisades follow the north edge of the road.
   for(let i=0;i<67;i++){
     const x=-17+i*.51,y=1.7+rnd()*1.5
+    if(atGate(x,-14,.38))continue
     part(x,y/2,-14,.41,y,.41,0x59362e,rnd()*.07)
     part(x,y+.17,-14,.32,.65,.32,ice,0,pineShape)
   }
-  for(const y of [.55,1.67])part(0,y,-13.73,34,.15,.16,0xa76b42)
-  for(const x of [-11,-2,10])tower(x,2.6,-15.8,4.5,1.97)
-  for(const x of [-9,1,11])banner(x,-12.88)
-  for(const x of [-12,-4,6,14])torch(x,-12.85)
+  for(const y of [.55,1.67])for(let x=-16.75;x<17;x+=.5)if(!atGate(x,-14,.38))part(x,y,-13.73,.5,.15,.16,0xa76b42)
+  part(0,-.73,-15.8,5.2,6.7,3.4,0x30374a)
+  tower(0,2.6,-15.8,4.5,1.97)
+  for(const x of [-9,1,11])if(!atGate(x,-13,1))banner(x,-12.88)
+  for(const x of [-12,-4,6,14])if(!atGate(x,-13,.6))torch(x,-12.85)
   for(const [x,z] of [[-9,-12],[-8,-12],[10,-12.3],[15,-7],[-16,4],[8,13],[-6,13],[37,7],[47,-14],[54,-14],[56,-14],[66,15],[82,-11],[104,-11]]){
+    if(atGate(x,z,.86))continue
     box(x,z,1.12)
     if(x%2)box(x+.15,z,.82,1.16)
   }
@@ -244,8 +250,8 @@ export function arena(T, scene) {
     }
     part(74,-.02,s*6.14,8,.51,.42,0x693039)
   }
-  for(let i=0;i<5;i++)tent(39+7*i,-17.35,i)
-  for(const x of [42,49,56,63]){banner(x,-14.9);torch(x+1.19,-14.93)}
+  for(let i=0;i<5;i++)if(!atGate(39+7*i,-17.35,3.1))tent(39+7*i,-17.35,i)
+  for(const x of [42,49,56,63])if(!atGate(x,-15,1.8)){banner(x,-14.9);torch(x+1.19,-14.93)}
   for(let i=0;i<32;i++){
     const x=37+i
     part(x,.53,16,.2,1.12,.23,trunk,.4)
@@ -268,6 +274,7 @@ export function arena(T, scene) {
   // Bamboo grove and timber landing
   for(let i=0;i<92;i++){
     const x=112+rnd()*30,z=-11-rnd()*4,h=4+rnd()*6
+    if(atGate(x,z,1))continue
     part(x,h/2,z,.15,h,.15,0x235945)
     for(let y=.85;y<h;y+=1.28){
       part(x,y,z,.18,.085,.18,0x77985d)
@@ -305,6 +312,7 @@ export function arena(T, scene) {
     }
     for(let i=0;i<18;i++){
       const x=240+s*(.38+i*.78),h=1.7+rnd()*3,z=-11.8-rnd()*2
+      if(atGate(x,z,1))continue
       part(x,h/2,z,.35,h,.25,0x757597)
       glow(x,h/2,z+.14,.055,h,.046,0xc9a0ff)
       part(x,h,z,1.16,.16,.32,gold);part(x,h+.46,z,.18,.82,.21,wood)
@@ -312,6 +320,7 @@ export function arena(T, scene) {
   }
   tower(272,0,-17,19,5);tower(272,6.5,-17,12,3);tower(272,11,-17,7,2)
   courtGates(T,part,light,torch)
+  sideLands({T,scene,paint,maps,part,ball,light,pine,tower,rnd})
   for(const b of chunks.values()){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(b.v,3))

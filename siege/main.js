@@ -12,7 +12,8 @@ import {contacts,rootMotion,easeInOut} from './general'
 import {warTale} from './chronicle'
 import {regalia} from './regalia'
 import {campaign,weather} from './campaign'
-import {east,battles,limit,pathTo,routeDisplay} from './route'
+import {east,battles,branches,limit,pathTo,routeDisplay} from './route'
+import {reliquary,drawChart} from './exploration'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import bytes from './models/shuolang-q.glb'
@@ -25,6 +26,7 @@ import sky from './art/pass.png'
 import {prepareArmour,bindPortrait} from './general'
 import {arena} from './arena'
 import {enemy} from './enemy'
+import {surround,closeIn} from './encircle'
 import {armory} from './shop'
 import {spirits} from './spirits'
 import {fieldGuide} from './portraits'
@@ -37,6 +39,8 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clamp=T.MathUtils.clamp
 const world=new T.Group()
 scene.add(world)
 const ambience=arena(T,world),ray=new T.Raycaster(),ground=new T.Plane(V(0,1))
+const chest=reliquary(world),discovered=new Set(),ambushed=new Set()
+let offroad=null,waypointGoal=null
 const fx=effects(scene,camera,$('fx'))
 const bossFx=lordEffects(world)
 $('sky').src=sky
@@ -163,14 +167,15 @@ function retire(f){
   pool.push(f)
 }
 function push(v,dir,distance){
-  const x=v.x
-  v.addScaledVector(dir,distance);limit(v,x)
+  const x=v.x,z=v.z
+  v.addScaledVector(dir,distance);limit(v,x,z)
 }
 function cameraPunch(dir,strength){
   kick.copy(dir).multiplyScalar(strength)
   zoomKick=strength;shake=strength
 }
 function clearField(){
+  offroad=waypointGoal=null;discovered.clear();ambushed.clear();$('atlas').hidden=true
   guide.reset()
   souls.clear()
   bossFx.clear()
@@ -286,6 +291,7 @@ lordBook($,id=>{
   $('start').click()
 },closeBook)
 function pause(){
+  if(!$('atlas').hidden){$('atlas').hidden=true;return}
   if(!$('chronicle').hidden)return tale.close()
   if(!$('campaign').hidden)return routes.close()
   if(!$('lordBook').hidden)closeBook()
@@ -298,6 +304,19 @@ function pause(){
   else if(mode==='pause')$('start').click()
 }
 $('pause').onclick=pause
+function atlas(){
+  if(mode!=='play'||challenge>=0||foes[0]?.duel?.phase==='intro'||souls.choosing)return
+  $('atlas').hidden=!$('atlas').hidden
+  if($('atlas').hidden)return
+  keys={};buffered=press=lastTap=null
+  if(move?.name==='hold')move=null
+  $('found').textContent='已取秘藏　'+discovered.size+' / '+branches.length
+  drawChart($('chart'),p,foes,posts,discovered,objective,v=>{
+    $('atlas').hidden=true
+    waypointGoal=goal=v;target=null;routeActive=true;settle=-3
+  })
+}
+$('map').onclick=$('fold').onclick=$('atlasKey').onclick=atlas
 $('guide').onclick=()=>{$('help').hidden=false}
 $('closeHelp').onclick=()=>{$('help').hidden=true}
 $('shopOpen').onclick=()=>{
@@ -375,7 +394,7 @@ $('start').onclick=()=>{
     hp=store.hp;energy=40;stamina=100
     wave=kills=combo=best=immune=chain=shake=step=earned=0
     next=.28;p.set(0,0,1.25);forward.set(0,0,-1);hero.rotation.y=Math.PI
-    focus.set(0,.27,-.1);announce('突围 · 向东破关')
+    focus.set(0,.27,-.1);announce('点开舆图 · 探索南北秘境')
     if(challenge<0&&checkpoint>0){
       const b=battles[checkpoint]
       p.set(b.x-2,0,b.z+1);focus.copy(p);focus.y=.27
@@ -419,29 +438,13 @@ function engagePost(post){
   deploy(post.pos,post.count,true)
 }
 function deploy(here,count,second){
+  const phase=wave*.43+(second?Math.atan2(here.x-p.x,p.z-here.z):0)
   for(let i=0;i<count;i++){
     const sentry=i===0&&([3,5,7,9].includes(wave)||second&&wave===1&&posts.length===1)
     const axeman=i===2&&([4,6,8,10].includes(wave)||second&&wave===2)
     const f=placeEnemy(axeman?'reaver':sentry?'sentinel':(wave>1||second)&&i%2?'runner':'grunt')
-    const angle=i*Math.PI*2/count
-    const bridge=wave===2||wave===6
-    f.pos.set(here.x+(bridge?2.1:0)+Math.sin(angle)*(bridge?5.35:7.5),0,here.z-Math.cos(angle)*(bridge?3.95:5.7))
-    if(second){
-      const a=angle+wave*.71
-      f.pos.set(here.x+Math.sin(a)*(bridge?3:4.9),0,here.z-Math.cos(a)*(bridge?3.8:4.2))
-    }else if(wave>=5){
-      const flank=wave===5||wave===9
-      if(flank||bridge){
-        f.pos.set(p.x+5.7+(i%2)*1.6,0,p.z+(i-(count-1)/2)*(bridge?1.8:1.65))
-      }else f.pos.set(p.x+Math.sin(angle)*6,0,p.z-Math.cos(angle)*5)
-    }
-    if(i>=count-4){
-      const rank=i-count+4,side=rank%2?1:-1
-      f.pos.set(p.x+side*(rank<2?8.25:6.75),0,p.z+(rank<2?-1:1)*(bridge?3.5:6.1))
-      f.wait=.8+rank*.16
-    }
-    if(f.pos.distanceTo(p)<3.15)f.pos.x+=f.pos.x<p.x?-3.7:3.7
-    bound(f.pos)
+    surround(f,p,foes,i,count,phase,(second?5.3:5.85)+(i*7%5)*.52)
+    f.wait=.74+(i%4)*.17
     fx.pulse(f.pos,1.2,0x7affdd)
   }
   guide.contact(foes)
@@ -493,26 +496,21 @@ function reinforce(lord){
   if(s.ranks===1&&lord.hp>lord.max*.60)return
   const count=battles[wave-1].guards
   const flank=s.ranks++===1
-  // Enter in two staggered files. Choose the opposite side at map boundaries.
+  // Rotate the second wave into the gaps left by the first.
   for(let i=0;i<count;i++){
-    const side=i%2?1:-1,rank=Math.floor(i/2)
     const type=i===0&&flank&&s.id>=2?'sentinel':i%3===1?'runner':'grunt'
     const f=placeEnemy(type)
     f.escort=true
     f.hp=f.max=type==='sentinel'?79:type==='runner'?42:56
-    const dx=side*(6.7+rank*.94),dz=(flank?-1:1)*(rank*3.2-2.8)
-    f.pos.set(p.x+dx,0,p.z+dz);bound(f.pos)
-    if(f.pos.distanceToSquared(p)<20){
-      f.pos.set(p.x-dx,0,p.z-dz);bound(f.pos)
-    }
+    surround(f,p,foes,i,count,.17+(flank?Math.PI/count:0),6.55+(i%3)*.63)
     f.wait=1.1+.19*i;f.stun=.16+.055*i
-    f.obj.rotation.y=Math.atan2(p.x-f.pos.x,p.z-f.pos.z)
     fx.pulse(f.pos,1.05,0xff9c43,.09,.48)
     fx.dust(f.pos,5,forward)
   }
   announce(flank?'援军截后　·　'+count+' 人':'亲卫合围　·　'+count+' 人',1.1)
 }
 function spawnLord(id){
+  waypointGoal=null
   counter=threat=null
   buffered=goal=target=move=lastTap=press=null;link=stage=flinch=0;trail.clear()
   pending=-1
@@ -523,7 +521,7 @@ function spawnLord(id){
   if(p.distanceTo(f.pos)<4.3)f.pos.set(here.x-3.7,0,here.z+1.3)
   bound(f.pos)
   if(p.distanceTo(f.pos)>8.5)f.pos.copy(pathTo(p,f.pos)).sub(p).normalize().multiplyScalar(6.6).add(p)
-  limit(f.pos,p.x)
+  limit(f.pos,p.x,p.z)
   if(challenge<0)hp=Math.min(store.hp,hp+10)
   f.obj.rotation.y=Math.atan2(p.x-f.pos.x,p.z-f.pos.z)
   beginLord(f,id,world,challenge>=0&&$('retinue').getAttribute('aria-pressed')!=='true',fx,tone)
@@ -925,9 +923,10 @@ function updateHUD(){
   $('stamina').style.width=stamina+'%'
   $('hp').textContent=hp+' / '+store.hp
   const here=battles[Math.max(0,wave-1)],post=posts.find(a=>a.pos===objective)
-  $('wave').textContent=objective&&!post?'前往 '+battles[wave].title:
+  $('wave').textContent=offroad?offroad.title+' · '+(discovered.has(offroad)?'已取秘藏':ambushed.has(offroad)&&foes.length?'击退伏兵':'寻宝'):objective&&!post?'前往 '+battles[wave].title:
     here.title+' · '+(wave&&challenge<0&&!foes[0]?.boss?'清剿 '+(here.posts.length+1-posts.length)+' / '+(here.posts.length+1):'第 '+(wave||1)+' 关')
-  map(p,foes,objective,wave,posts)
+  map(p,foes,objective,wave,posts,discovered)
+  $('atlasKey').hidden=challenge>=0
   $('march').hidden=!objective||link>0||move?.name==='hold'||settle>0
   if(objective)$('march').textContent='前往 '+(post||battles[wave]).title+'   '+Math.ceil(p.distanceTo(objective))+' 步  ›'
   $('kills').textContent='斩敌 '+kills+'　铜钱 +'+earned
@@ -996,6 +995,26 @@ function skipArrival(){
   f.duel.left=0
   return true
 }
+function explore(){
+  offroad=branches.find(b=>b.rects.some(([l,r,n,s])=>p.x>=l&&p.x<=r&&p.z>=n&&p.z<=s))
+  if(!offroad||discovered.has(offroad)||foes.some(f=>f.boss))return
+  const [x,z]=offroad.secret,d=Math.hypot(p.x-x,p.z-z)
+  if(d<7&&!ambushed.has(offroad)){
+    ambushed.add(offroad);settle=-3
+    const nearby=foes.filter(f=>f.pos.distanceTo(p)<11).length
+    const count=Math.min(6,10-nearby,18-foes.length)
+    if(count>0)deploy(p,count,true)
+    announce(offroad.title+' · 伏兵守宝')
+  }
+  if(d>6.5||foes.length||hp<=0)return
+  discovered.add(offroad)
+  const coins=60+wave*5
+  earned+=coins;store.earn(coins)
+  hp=Math.min(store.hp,hp+30);energy=Math.min(100,energy+45)
+  const at=V(x,1,z)
+  fx.sparks(at,'#ffdf83',32);fx.pulse(at,3,0xffd581);tone(587,.5,1174,.13,'triangle')
+  announce('秘藏 · 铜钱 +'+coins+'　气血与怒气恢复',2.2)
+}
 function tick(dt,paintHud=true){
   guide.tick(dt)
   shake=Math.max(0,shake-dt*1.13)
@@ -1020,10 +1039,11 @@ function tick(dt,paintHud=true){
   if(link>0&&(link-=dt)<=0)stage=0
   if(!wave&&(next-=dt)<=0)spawn()
   souls.tick(dt,foes)
+  if(wave&&challenge<0&&!finish&&!souls.choosing)explore()
   if(objective&&!souls.choosing){
     settle-=dt
     if(!routeActive&&settle<=0&&settle>-2){routeActive=true;goal=objective.clone();settle=-3}
-    if(!posts.length&&p.distanceTo(objective)<5.85&&settle<=0)spawn()
+    if(!posts.length&&!foes.length&&p.distanceTo(objective)<5.85&&settle<=0)spawn()
   }
   if(posts.length&&foes.length<=4&&!souls.choosing){
     const near=posts.find(a=>p.distanceTo(a.pos)<(objective?6.2:4.2))
@@ -1054,9 +1074,13 @@ function tick(dt,paintHud=true){
   if(!['roll','drive'].includes(move?.name))stamina=Math.min(100,stamina+dt*(store.gear[1]===1?20:14))
   let dir=stick()
   const manual=dir.lengthSq()>0
-  if(dir.lengthSq()){goal=target=null;routeActive=false;settle=-3}
+  if(dir.lengthSq()){waypointGoal=goal=target=null;routeActive=false;settle=-3}
+  if(waypointGoal&&p.distanceTo(waypointGoal)<1)waypointGoal=null
+  if(waypointGoal&&!foes.length&&!goal&&!souls.choosing&&!move){
+    goal=waypointGoal;routeActive=true;settle=-3
+  }
   const nearest=target||closest()
-  if(goal&&goal.distanceTo(p)<.3)goal=null
+  if(goal&&goal.distanceTo(p)<.3){goal=null;routeActive=false}
   marker.visible=!!(goal||target)
   if(marker.visible){marker.position.copy(goal||target.pos);marker.position.y=.07}
   if(goal)dir.subVectors(pathTo(p,goal),p).normalize()
@@ -1096,7 +1120,6 @@ function tick(dt,paintHud=true){
     }
     push(f.pos,f.recoil,dt);f.recoil.multiplyScalar(Math.exp(-9*dt))
     const sentry=f.type==='sentinel',axe=f.type==='reaver'
-    const delta=pathTo(f.pos,p).clone().sub(f.pos),dist=f.pos.distanceTo(p),duration=sentry?.97:axe?(f.chop?1.04:.83):.73
     f.wait-=dt;f.hit-=dt;f.stun-=dt;f.air-=dt
     if(f.boss){
       lordStep(f,p,time,dt,bossApi)
@@ -1113,6 +1136,8 @@ function tick(dt,paintHud=true){
       }
       continue
     }
+    const waypoint=pathTo(f.pos,p),direct=waypoint===p||waypoint.distanceToSquared(p)<.0001
+    const delta=waypoint.clone().sub(f.pos),dist=f.pos.distanceTo(p),duration=sentry?.97:axe?(f.chop?1.04:.83):.73
     let walking=false
     if(axe&&f.follow>0){
       f.follow=Math.max(0,f.follow-dt)
@@ -1147,15 +1172,15 @@ function tick(dt,paintHud=true){
         f.wait=sentry?1.28:axe?.99:.79
       }
     }else if(f.stun<=0){
-      f.obj.rotation.y=Math.atan2(delta.x,delta.z)
-      if(dist>f.reach*.73){
-        walking=true;push(f.pos,delta.normalize(),dt*f.speed)
+      if(!direct||dist>f.reach*.73){
+        walking=true;push(f.pos,closeIn(f,delta,direct,dist),dt*f.speed)
       }else if(f.wait<=0&&openings>0){f.wind=duration;openings--}
+      f.obj.rotation.y=Math.atan2(delta.x,delta.z)
       for(const other of foes)if(other!==f){
         const dx=f.pos.x-other.pos.x,dz=f.pos.z-other.pos.z,d2=dx*dx+dz*dz
         if(d2>0&&d2<(other.boss?1.65**2:1.12**2)){
-          const x=f.pos.x,step=dt*2.3/Math.sqrt(d2)
-          f.pos.x+=dx*step;f.pos.z+=dz*step;limit(f.pos,x)
+          const x=f.pos.x,z=f.pos.z,step=dt*2.3/Math.sqrt(d2)
+          f.pos.x+=dx*step;f.pos.z+=dz*step;limit(f.pos,x,z)
         }
       }
       bound(f.pos)
@@ -1187,7 +1212,7 @@ function tick(dt,paintHud=true){
     if(posts.length){
       hp=hp>0?Math.min(store.hp,hp+18):0
       objective=posts.reduce((a,b)=>p.distanceTo(a.pos)<p.distanceTo(b.pos)?a:b).pos
-      settle=.95
+      settle=offroad||goal?-3:.95
       if(!souls.offer())announce('据点已清　·　橙点可自由选攻',.94)
     }else if(pending>=0){
       // Let the killing stroke, debris and knockback finish before the close-up.
@@ -1200,9 +1225,9 @@ function tick(dt,paintHud=true){
       if(hp>0){routes.win(wave-1);if(wave>1)tale.show(wave-1,4.7)}
       hp=hp>0?Math.min(store.hp,hp+(wave>=4?54:24)):0
       const dest=battles[wave]
-      objective=V(dest.x,0,dest.z);settle=.88
+      objective=V(dest.x,0,dest.z);settle=offroad||goal?-3:.88
       if(battles[wave-1].boss>=0&&hp>0){
-        boon=true;$('boons').hidden=false;settle=1.6
+        boon=true;$('boons').hidden=false;if(settle>0)settle=1.6
         $('wardBonus').textContent='反击回复 '+((ward+1)*6)+' 气血'
         $('gustBonus').textContent='踏空坠冷却 '+(5.5-(gust+1)*.7).toFixed(1)+' 秒'
       }
@@ -1228,9 +1253,11 @@ function hitGround(q){
 }
 $('march').onclick=()=>{
   if(!objective)return
+  waypointGoal=null
   goal=objective.clone();target=null;routeActive=true;settle=-3
 }
 function point(q){
+  waypointGoal=null
   routeActive=false;settle=-3
   goal=hitGround(q);target=null
   if(!goal)return
@@ -1352,6 +1379,8 @@ onkeydown=e=>{
   if(e.code==='Escape'){pause();return}
   if(mode!=='play')return
   if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.code==='KeyM')return atlas()
+  if(!$('atlas').hidden)return
   if(skipArrival()&&!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)&&!e.code.startsWith('Arrow'))return
   if(souls.choosing&&/^Digit[123]$/.test(e.code))return souls.choose(Number(e.code.at(-1))-1)
   if(boon&&(e.code==='Digit1'||e.code==='Digit2'))return takeBoon(e.code==='Digit1'?'ward':'gust')
@@ -1409,6 +1438,7 @@ function display(dt){
 }
 let last=0
 function frame(ms){
+  if(!$('atlas').hidden){last=ms;requestAnimationFrame(frame);return}
   if(mode==='play')pace(ms-last)
   else if(renderRatio!==nativeRatio){renderRatio=nativeRatio;renderer.setPixelRatio(nativeRatio)}
   const dt=Math.min(.05,(ms-last)/1000);last=ms
@@ -1433,7 +1463,9 @@ function frame(ms){
     if(playing){
       ambience(time,p,foes)
       standards.forEach((paint,i)=>paint(posts[i]))
-      const look=V(clamp(p.x+(routeActive?2.42:.33),-13,east-4),.27,clamp(p.z-1.14,-13.25,12))
+      chest(p,time,discovered)
+      const lead=routeActive&&goal?pathTo(p,goal).clone().sub(p).clampLength(0,1.86):V()
+      const look=V(clamp(p.x+lead.x,-14,east-4),.27,p.z-1.14+lead.z)
       const duel=foes.find(f=>f.boss)
       const giant=duel&&[2,3,5].includes(duel.duel.id)
       const high=duel?.duel.id===2||duel?.duel.id===5

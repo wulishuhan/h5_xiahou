@@ -25,6 +25,16 @@ window.fieldScene=(n)=>{
  frame(last+1000/60)
  return [kills,souls.choosing]
 }
+window.walkTrail=(n)=>{
+ for(let i=0;i<n&&mode==='play';i++){
+   if(souls.choosing)souls.choose(0)
+   if(available()&&energy>=100&&foes.some(f=>f.pos.distanceTo(p)<4))burst()
+   time+=1/60;tick(1/60,i%6===0)
+   if(i%5===0)fx.paint(1/12,true,time,p,0,0,null)
+ }
+ for(let i=0;i<9;i++)frame(last+1000/30)
+ return [mode,Math.round(p.x),Math.round(p.z),foes.length,kills,hp,discovered.size,offroad?.title]
+}
 window.fightThrough=()=>{
  const ranks=new Set()
  for(let i=0;i<30000&&mode==='play';i++){
@@ -85,6 +95,23 @@ try{
  await shot('menu')
  const opening=process.argv.includes('--opening')
  const raid=process.argv.includes('--raid')
+ if(process.argv.includes('--trail')){
+   await p.click('#start')
+   console.log(await p.evaluate(()=>fieldScene(53)));await shot('encircled')
+   for(const [x,z,name] of [[0,-36,'north'],[9,34,'south']]){
+     await p.keyboard.press('KeyM')
+     await p.waitForSelector('#chart',{timeout:6000})
+     await shot('chart-'+name)
+     await p.locator('#chart').click({position:{x:568+(x-81)*5.15,y:255+z*5.15}})
+     const state=await p.evaluate(n=>walkTrail(n),name==='north'?372:640)
+     console.log(state);await shot('trail-'+name)
+     assert.equal(state[0],'play')
+     const after=await p.evaluate(()=>walkTrail(780))
+     console.log(after);await shot('treasure-'+name)
+     assert.equal(after[6],name==='north'?1:2)
+   }
+   assert.deepEqual(errors,[]);return
+ }
  if(process.argv.includes('--cast')){
    if(raid)await p.click('#closeLords')
    await p.click('#castOpen')
