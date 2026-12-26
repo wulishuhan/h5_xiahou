@@ -249,6 +249,10 @@ export function effects(scene,camera,canvas){
       ctx.restore()
     }
   }
+  function conduit(from,to){
+    const jitter=Array.from({length:19},(_,i)=>i===0||i===18?0:Math.random()*18-9)
+    labels.push({pos:from.clone(),to:to.clone(),jitter,t:0,d:.34})
+  }
   function bolt(pos){
     const path=[0]
     for(let i=1;i<34;i++)path.push((path[i-1]*.60+Math.random()*35-17.5))
@@ -289,7 +293,15 @@ export function effects(scene,camera,canvas){
       const l=labels[i],k=Math.min(1,(l.t+=dt)/l.d)
       const [x,y]=project(l.pos,l.text?1.87:l.path?.15:.95)
       ctx.save();ctx.translate(x,y);ctx.globalAlpha=1-k*k
-      if(l.text){
+      if(l.to){
+        const [ex,ey]=project(l.to,.95)
+        ctx.globalCompositeOperation='lighter';ctx.lineJoin='round'
+        ctx.beginPath()
+        l.jitter.forEach((v,j)=>ctx.lineTo((ex-x)*j/18+v*.45,(ey-y)*j/18+v*(1-k)))
+        for(const [color,width] of [['#027fc8',8],['#5ceaff',3],['white',1.4]]){
+          ctx.strokeStyle=color;ctx.lineWidth=width*(1-.8*k);ctx.stroke()
+        }
+      }else if(l.text){
         // Keep a label's lane for its lifetime to avoid jitter during camera kicks.
         if(l.lane==null){
           l.lane=0
@@ -386,5 +398,5 @@ export function effects(scene,camera,canvas){
     }
     ctx.restore()
   }
-  return {slice,alert,pulse,slash,sparks,bolt,clear,paint,tag,dust,impact,fracture,indicators}
+  return {slice,alert,pulse,slash,sparks,bolt,conduit,clear,paint,tag,dust,impact,fracture,indicators}
 }

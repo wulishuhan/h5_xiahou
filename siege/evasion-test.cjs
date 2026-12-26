@@ -4,6 +4,16 @@ const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('evasio
 const lib={}
 new Function('module','require',code)(lib,require)
 const {incoming,warning}=lib.exports
+const {Vector3}=require('three')
+for(const count of [6,8]){
+  const zones=Array.from({length:count},(_,i)=>({
+    x:3.78*Math.sin(i*2*Math.PI/count),z:3.78*Math.cos(i*2*Math.PI/count),r:1.48
+  }))
+  const dir=lib.exports.stormExit({areas:zones},new Vector3(),new Vector3(0,0,1),v=>{v.x=Math.min(v.x,0)})
+  assert.ok(dir.x<=1e-6)
+  assert.ok(zones.every(a=>Math.hypot(a.x-dir.x*4.15,a.z-dir.z*4.15)>a.r))
+}
+console.log('six and eight point storm exits near a wall OK')
 const p={x:5,z:0}
 const lane={x:0,z:0,dx:1,dz:0,length:10,line:true,r:1,delay:0}
 const s={move:'rush',casting:true,left:.08,areas:[lane]}

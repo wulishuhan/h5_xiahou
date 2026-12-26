@@ -8,7 +8,7 @@ export const lords=[
   {name:'玄甲鬼王',place:'烬夜关',hp:820,color:'#d78bff',art:'双刃断岳',tip:'快刀后别急着滚。重刀锁定变金再侧闪，狂暴时多一刀。',moves:['slash','cross','soul','crush'],rage:['slash','soul','slash','cross','crush'],speed:3.55},
   {name:'沉舟 · 铁螯',place:'沉舟渡',hp:465,color:'#58efff',art:'断潮双钳',tip:'绕到钳后，起跳时离开落点。',moves:['pincer','breach'],rage:['breach','pincer','pincer'],speed:3.75},
   {name:'日轮 · 烬禅',place:'焚灯寺',hp:565,color:'#ffba40',art:'金羽千刃',tip:'穿过羽隙，日轮落地后切回内圈。',moves:['feathers','sunfall'],rage:['sunfall','feathers','sunfall'],speed:3.36},
-  {name:'碧霄 · 应渊',place:'无明殿',hp:790,color:'#40ffaf',art:'天坠惊雷',tip:'绕开落雷，龙腾空时冲出落点。落地后回身追击。',moves:['storm','skyfall','breath','tail','coil'],rage:['skyfall','storm','tail','coil','breath'],speed:3.68}
+  {name:'碧霄 · 应渊',place:'无明殿',hp:790,color:'#40ffaf',art:'天坠惊雷',tip:'落雷前瞬闪，点按引雷破阵。腾空时冲出落点。',moves:['storm','skyfall','breath','tail','coil'],rage:['skyfall','storm','tail','coil','breath'],speed:3.68}
 ]
 const attacks={
   storm:['九霄引雷','沿空隙走位',.94,1.25,16,10],

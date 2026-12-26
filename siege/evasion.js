@@ -39,6 +39,26 @@ export function incoming(f,p){
 
 export const evadeWindow=.21
 export const returnWindow=.48
+// Score possible landing points only when the player hasn't chosen a direction.
+export function stormExit(s,p,heading,limit){
+  const trial=p.clone(),dir=heading.clone(),best=heading.clone()
+  let score=-Infinity
+  for(let i=0;i<48;i++){
+    const a=Math.atan2(heading.x,heading.z)+i*Math.PI/24
+    dir.set(Math.sin(a),0,Math.cos(a))
+    trial.copy(p).addScaledVector(dir,4.15)
+    const x=trial.x,z=trial.z
+    limit(trial,p.x)
+    let gap=2
+    for(const zone of s.areas){
+      if(zone.spent)continue
+      gap=Math.min(gap,Math.hypot(trial.x-zone.x,trial.z-zone.z)-zone.r)
+    }
+    const value=gap+.22*dir.dot(heading)-(trial.x-x)**2-(trial.z-z)**2
+    if(value>score){best.copy(dir);score=value}
+  }
+  return best
+}
 export function warning(foes,p){
   let hit=null,eta=.56
   for(const f of foes){

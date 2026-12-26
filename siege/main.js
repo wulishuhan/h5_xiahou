@@ -1,4 +1,4 @@
-import {evadeWindow,returnWindow,warning,inStrike,spearHalfWidth,axeOffset,axeRadius} from './evasion'
+import {evadeWindow,returnWindow,warning,inStrike,spearHalfWidth,axeOffset,axeRadius,stormExit} from './evasion'
 import reaverBytes from './models/reaver.glb'
 import {reaver} from './reaver'
 import {lords,lordBook,updateLordHud,beginLord,clearLord,lordStep} from './lords'
@@ -573,10 +573,17 @@ function ready(kind,run,cooldown=0){
   if(delay<=bufferTime)buffered={run,left:bufferTime}
   return false
 }
-function dash(dir=aim(),drive=false){
+function dash(dir=null,drive=false){
   const cost=drive?38:18
   if(stamina<cost){announce('气力不足',.7);return}
   if(!ready(drive?'drive':'roll',()=>dash(dir,drive)))return
+  if(!dir){
+    dir=aim()
+    const s=foes[0]?.duel
+    if(!drive&&!stick().lengthSq()&&!goal&&s?.move==='storm'&&(s.casting||s.action)){
+      dir=stormExit(s,p,dir,limit)
+    }
+  }
   const incomingHit=!drive&&immune<=0&&flinch<=0?warning(foes,p):null
   stamina-=cost
   dashDir.copy(dir.lengthSq()?dir:forward).normalize();forward.copy(dashDir)
@@ -587,7 +594,7 @@ function dash(dir=aim(),drive=false){
   immune=.49;goal=target=null;link=stage=0
   sound('roll')
   if(incomingHit&&incomingHit.eta<=evadeWindow){
-    counter={foe:incomingHit.hit,left:returnWindow}
+    counter={foe:incomingHit.hit,left:returnWindow,thunder:incomingHit.hit.duel?.move==='storm'}
     stamina=Math.min(100,stamina+9)
     energy=Math.min(100,energy+12)
     immune=.61;press=lastTap=null
@@ -595,7 +602,7 @@ function dash(dir=aim(),drive=false){
     fx.sparks(p,'#aafaff',14)
     tone(740,.28,1480,.11,'triangle')
     tone(1110,.35,740,.055,'sine',.09)
-    announce('瞬闪',.36)
+    announce(counter.thunder?'瞬闪　·　借雷反击':'瞬闪',.36)
   }
 }
 function counterTarget(){
@@ -610,13 +617,15 @@ function returnCut(){
   const distance=p.distanceTo(f.pos)
   if(distance>.01)forward.subVectors(f.pos,p).normalize()
   press=lastTap=target=goal=null;routeActive=false
+  const thunder=counter.thunder
   act('riposte',.50)
+  move.thunder=thunder
   move.reverse=true;move.foe=f
   move.distance=clamp(distance-1.24,0,6)
   move.from=p.clone()
   immune=.59;trail.clear()
   fx.slash(p,angle()+Math.PI,1.48,0x64eaff,-.32,.25,.78)
-  announce('回身斩',.68)
+  announce(thunder?'引雷破阵':'回身斩',.68)
   sound('cut')
   return true
 }
@@ -846,6 +855,19 @@ function advance(dt){
         fx.slash(p,angle(),r,0x57dcff,-.21,.31,1.08)
         fx.sparks(p,'#7af1ff',20)
         tone(395,.36,62,.17,'triangle')
+        if(m.thunder){
+          const victims=foes.filter(f=>f.hp>0&&f.escort&&f.pos.distanceToSquared(p)<100)
+            .sort((a,b)=>p.distanceToSquared(a.pos)-p.distanceToSquared(b.pos)).slice(0,3)
+          for(const f of victims){
+            fx.conduit(p,f.pos)
+            bossFx.strike('storm',f.pos,forward,1.14,0x69dfff)
+            hurt(f,58,true,true)
+          }
+          if(m.foe.hp>0&&m.foe.boss){
+            bossFx.strike('storm',m.foe.pos,forward,1.9,0x69dfff)
+            hurt(m.foe,45,true)
+          }
+        }
       }
       if(leap){fx.fracture(p,r);fx.dust(p,14);cameraPunch(forward,.31);souls.cast('vault',p,forward)}
       if(!m.reverse)for(const s of [-1,1])fx.slash(p,angle()+s*.62,r,tint,s*(leap?.34:.19),.29,.72)
@@ -889,6 +911,7 @@ function updateHUD(){
   $('dash').classList.toggle('instant',flashReady)
   $('parry').classList.toggle('instant',!!threat&&threat.eta<=.34&&available()&&guardWait<=0)
   $('returnCut').hidden=!counter
+  if(counter)$('returnCut').querySelector('b').textContent=counter.thunder?'引雷破阵':'回身斩'
   $('hud').classList.toggle('evading',!!counter)
   if(counter)$('returnCut').style.setProperty('--left',counter.left/returnWindow)
   $('health').style.width=100*hp/store.hp+'%'
@@ -1434,6 +1457,11 @@ function frame(ms){
       camera.lookAt(look)
     }else display(dt)
     camera.updateMatrixWorld()
+    if(playing&&foes[0]?.boss){
+      const cutout=foes[0].obj.userData.clearView
+      if(actor)cutout.set(0,0,1)
+      else cutout.copy(p).add(V(0,1.08,0)).applyMatrix4(camera.matrixWorldInverse)
+    }
     fx.paint(playing&&freeze>0?simDt*.47:simDt,playing,time,p,move?.name==='hold'?move.t/move.duration:0,link>0?link:0,target?.pos)
     if(playing){
       fx.indicators(foes)

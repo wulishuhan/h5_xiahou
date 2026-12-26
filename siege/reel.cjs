@@ -1,7 +1,7 @@
 // Test the real input handlers against a fixed clock. No test hooks in the build.
 const {chromium}=require('playwright-core')
 const fs=require('fs'),assert=require('node:assert/strict')
-const giants=process.argv.includes('--giants'),combo=process.argv.includes('--combo'),fps=combo?30:24
+const raid=process.argv.includes('--raid'),giants=process.argv.includes('--giants'),combo=process.argv.includes('--combo'),fps=combo?30:24
 const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('main.js','utf8')
  .replace("import {soundEngine} from './sound'",()=>fs.readFileSync('sound.js','utf8')
   .replace('new AudioContext()', 'new OfflineAudioContext(1,48000*26,48000);window.offline=audio')
@@ -9,6 +9,19 @@ const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('main.j
   .replaceAll('audio.currentTime','(last/1000)').replace('n.start()','n.start(last/1000)'))
  .replaceAll('requestAnimationFrame(frame)','window.ready=true')+`
 window.advanceReel=(i)=>{
+  if(${raid}){
+    if(i===0){
+      $('pause').click();$('quit').click();$('retinue').setAttribute('aria-pressed','true')
+      launchDuel=5;$('start').click();skipArrival()
+    }
+    const f=foes[0],s=f?.duel
+    if(threat?.hit===f&&threat?.eta<=.15&&s?.move==='storm'&&available())dash()
+    if(counter&&counter.left<.29)returnCut()
+    if(i>115&&energy>=100&&available())burst()
+    if(i>160&&available()&&leapWait===0)art('vault')
+    frame(last+1000/24)
+    return [mode,wave,kills,s?.move,move?.thunder?'lightning':move?.name||s?.phase]
+  }
   if(${giants}){
     if(i===0||i===120){
       $('pause').click();$('quit').click()
@@ -51,8 +64,11 @@ window.advanceReel=(i)=>{
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-    await page.setContent(fs.readFileSync('index.html','utf8').replace('<script defer src="play.js"></script>',''))
-    await page.addScriptTag({content:code})
+    const dir=fs.mkdtempSync(require('path').join(require('os').tmpdir(),'siege-reel-'))
+    fs.copyFileSync('index.html',dir+'/index.html')
+    fs.writeFileSync(dir+'/play.js',code)
+    try{await page.goto(require('url').pathToFileURL(dir+'/index.html').href)}
+    finally{fs.unlinkSync(dir+'/index.html');fs.unlinkSync(dir+'/play.js');fs.rmdirSync(dir)}
     await page.waitForFunction(()=>window.ready)
 
     await page.click('#start')
@@ -61,9 +77,13 @@ window.advanceReel=(i)=>{
     const path=cp.execFileSync('python',['-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'],{encoding:'utf8'}).trim()
     const file=cp.spawn(path,['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-an','-pix_fmt','yuv420p','-c:v','libx264','-crf','17','-preset','veryfast','-movflags','+faststart','../.tmp_shots/reel-silent.mp4'],{windowsHide:true,stdio:['pipe','ignore','inherit']})
     const finished=new Promise((ok,no)=>file.once('close',n=>n?no(Error('ffmpeg '+n)):ok()))
-    for(let i=0;i<(giants?278:combo?120:520);i++){
+    for(let i=0;i<(raid?224:giants?278:combo?120:520);i++){
       const [mode,wave,kills,action,chain]=await page.evaluate(i=>advanceReel(i),i)
       const shot=await page.screenshot({type:'jpeg',quality:94})
+      if(raid&&i%3===0){
+        console.log(i,action,chain,kills)
+        fs.writeFileSync('../.tmp_shots/raid-'+i+'.jpg',shot)
+      }
       if(giants&&i%4===0||combo&&i%2===0){
         console.log(i,action,chain)
         fs.writeFileSync((giants?'../.tmp_shots/giant-':'../.tmp_shots/strike-')+i+'.jpg',shot)
@@ -83,7 +103,7 @@ window.advanceReel=(i)=>{
     const audio=Buffer.from(raw,'base64')
     assert.ok(audio.some(v=>v!==0))
     fs.writeFileSync('../.tmp_shots/game-audio.f32',audio)
-    cp.execFileSync(path,['-hide_banner','-loglevel','error','-y','-i','../.tmp_shots/reel-silent.mp4','-f','f32le','-ar','48000','-ac','1','-i','../.tmp_shots/game-audio.f32','-shortest','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart',giants?'giants.mp4':combo?'combo.mp4':'snowpass.mp4'],{windowsHide:true})
+    cp.execFileSync(path,['-hide_banner','-loglevel','error','-y','-i','../.tmp_shots/reel-silent.mp4','-f','f32le','-ar','48000','-ac','1','-i','../.tmp_shots/game-audio.f32','-shortest','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart',raid?'raid.mp4':giants?'giants.mp4':combo?'combo.mp4':'snowpass.mp4'],{windowsHide:true})
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 })()

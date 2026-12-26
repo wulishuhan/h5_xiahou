@@ -18,8 +18,9 @@ export function sculptLord(id){
   root.add(body);body.add(head,halo)
   body.position.y=1.06;head.position.y=1.3;halo.position.set(0,1.27,-.61)
   const pulse={value:0},rage={value:0}
+  root.userData.clearView=V(0,0,1)
   const mat=new T.ShaderMaterial({
-    uniforms:{art:{value:id<3?atlas:eastAtlas},pulse,rage,light:{value:new T.Color(light)}},
+    uniforms:{clearView:{value:root.userData.clearView},art:{value:id<3?atlas:eastAtlas},pulse,rage,light:{value:new T.Color(light)}},
     side:T.DoubleSide,vertexColors:true,
     vertexShader:`
     varying vec3 N,C,V;varying vec2 U;
@@ -29,8 +30,15 @@ export function sculptLord(id){
     }`,
     fragmentShader:`
     uniform float pulse,rage; uniform vec3 light;uniform sampler2D art;
+    uniform vec3 clearView;
     varying vec3 N,C,V;varying vec2 U;
     void main(){
+      // Fade only the fragments nearer the camera than the hero.
+      if(clearView.z<0. && V.z< -clearView.z){
+        vec2 gap=(V.xy*(-clearView.z/V.z)+clearView.xy)*vec2(1.17,.81);
+        float cover=(1.-smoothstep(.52,1.18,length(gap)))*smoothstep(.02,.58,-clearView.z-V.z);
+        if(cover>.0 && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<cover*.86)discard;
+      }
       vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
       float k=dot(n,normalize(vec3(-.43,.8,.54)));
       float rim=pow(1.-abs(dot(n,normalize(V))),3.);
