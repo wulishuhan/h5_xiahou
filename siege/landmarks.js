@@ -1,5 +1,6 @@
 // Local detail for the part of each battlefield visible from the combat camera.
 import {battles} from './route'
+import {snowPine,snowWash} from './snow-grove'
 import sources from './art/nature.json'
 export function landmarks(T,scene,paint){
   const tau=2*Math.PI,props=[],lights=[]
@@ -153,6 +154,7 @@ export function landmarks(T,scene,paint){
       const col=(grove?['#cded76','#369377','#8cc955']:n>=9?['#b48ae4','#675793','#d8ceff']:hot?['#fc8c33','#311626','#190e15']:['#bb3722','#eb883e','#662133'])[i%3]
       leaf(x,y,rand()*tau,(grove?.52:.28)*rand()+.06,col+'99')
     }
+    if(n===1)snowWash(c)
     c.globalCompositeOperation='destination-in'
     for(let dir=0;dir<2;dir++){
       const r=dir?8:bridge?9:12
@@ -193,7 +195,6 @@ export function landmarks(T,scene,paint){
       const autumn=n===3||n===4,temple=n===8||n===10
       const colour=ice?0xbdd2f3:hot?0x633936:grove?0x779d91:0x9a85b2
       if(!grove&&(s<0||temple)){
-        if(n===1)prop('tree_pineSmallA_snow',.61,.27,3.32,n*.77,colour)
         if(n===10||n===9)prop('statue_columnDamaged',.61,.27,1.96+.23*s,n*.77,colour)
         if(temple||autumn){
           for(let k=0;k<7;k++){
@@ -211,7 +212,25 @@ export function landmarks(T,scene,paint){
         prop('plant_bushDetailed',-.34,.56,1.69,s*.7,grove?0x70eea5:colour)
         prop('grass_leafsLarge',-.66,-.05,1.12,n,colour)
       }
-      if(n===1)part(.53,1.07+s*.19,-.42,.44,.13,.4,0xc3d9fa,1)
+      if(n===1){
+        part(.53,1.07+s*.19,-.42,.44,.13,.4,0xc3d9fa,1)
+        // A low plum branch frames the foreground while leaving the lane open.
+        for(let k=0;k<5;k++){
+          const u=.8+k*.31,y=.29+.29*k
+          part(u,y,.38,.115-k*.013,.61,.105,0x392434,2,-.61)
+          const branch=k%2?-.68:.55
+          part(u+branch*.44,y+.24,.38,.046,.77,.05,0x432634,2,-branch)
+          for(let j=0;j<7;j++){
+            const a=j*2.4+k
+            part(u+branch*.8+.26*Math.sin(a),y+.46+.15*Math.cos(a),.38+.19*Math.cos(j*3.3),
+              .11,.093,.094,j%3?0xca283e:0xff8c92,1)
+          }
+        }
+        part(1.47,1.36,.38,.044,1.24,.04,gold,2)
+        part(1.47,.94,.38,.21,.3,.21,0xe9351e,2)
+        for(const h of [.77,1.1])part(1.47,h,.38,.16,.056,.16,gold,2)
+        part(1.47,.63,.38,.032,.24,.032,0xff5826,2)
+      }
       if(grove||temple){
         for(let j=0;j<6;j++)prop(n===8?'flower_redA':'flower_purpleA',-.88+.22*j,.34*Math.sin(j*2),.37+.18*Math.cos(j),j)
       }
@@ -222,8 +241,8 @@ export function landmarks(T,scene,paint){
         if(ice)part(u,r*.41,d,r*.85,.15,r*.68,0xb0cce4,1,rand()*.24)
       }
       if(n===1){
-        prop('tree_pineRoundA_snow',1,-.55,4.5,s*.8,0xc6daff)
-        prop('tree_pineSmallA_snow',-.33,.29,2.85,.4,0xc6e3ff)
+        snowPine(T,v,cols,s*1.1,-.76,4.35+s*.34,713+s*41)
+        snowPine(T,v,cols,-s*.25,.22,2.64-s*.26,451+s*13,4)
         if(s<0)prop('log_stack',1.26,1.28,1.87,.38)
       }else if(n===3){
         prop('tent_smallClosed',.68,-.24,3.86,-.38,0xffb091)

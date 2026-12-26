@@ -26,6 +26,7 @@ import {prepareArmour,bindPortrait} from './general'
 import {arena} from './arena'
 import {enemy} from './enemy'
 import {armory} from './shop'
+import {spirits} from './spirits'
 import {circle,effects} from './effects'
 
 const $=id=>document.getElementById(id),canvas=$('game')
@@ -130,6 +131,7 @@ function takeBoon(kind){
 $('ward').onclick=()=>takeBoon('ward')
 $('gust').onclick=()=>takeBoon('gust')
 let checkpoint=0,posts=[]
+const souls=spirits($('hud'),fx,tone,hurt)
 const routes=campaign($,index=>{
   checkpoint=index;challenge=launchDuel=-1
   mode='intro';$('start').click()
@@ -153,6 +155,7 @@ function cameraPunch(dir,strength){
   zoomKick=strength;shake=strength
 }
 function clearField(){
+  souls.clear()
   bossFx.clear()
   counter=threat=null;combatZoom=1
   tale.reset();leapWait=guardWait=ward=gust=0;boon=false;$('boons').hidden=true
@@ -531,6 +534,7 @@ function dash(dir=aim(),drive=false){
   stamina-=cost
   dashDir.copy(dir.lengthSq()?dir:forward).normalize();forward.copy(dashDir)
   act(drive?'drive':'roll',drive?.37:.425)
+  if(!drive)souls.cast('roll',p,forward)
   routeActive=false
   move.from=p.clone();move.hits=new Set()
   immune=.49;goal=target=null;link=stage=0
@@ -673,6 +677,7 @@ function strike(action){
   if(action.name==='cut'||action.name==='back')
     fx.slice(p,angle(),reach,tint,tilt)
   if(spin){
+    souls.cast('spin',p,forward)
     fx.slash(p,angle(),reach,tint,.083,.24,.82)
     if(ex)fx.slash(p,angle()+Math.PI,reach*.93,tint,-.16,.28,1.04)
   }
@@ -790,7 +795,7 @@ function advance(dt){
         fx.sparks(p,'#7af1ff',20)
         tone(395,.36,62,.17,'triangle')
       }
-      if(leap){fx.fracture(p,r);fx.dust(p,14);cameraPunch(forward,.31)}
+      if(leap){fx.fracture(p,r);fx.dust(p,14);cameraPunch(forward,.31);souls.cast('vault',p,forward)}
       if(!m.reverse)for(const s of [-1,1])fx.slash(p,angle()+s*.62,r,tint,s*(leap?.34:.19),.29,.72)
       for(const f of foes)if(f.hp>0&&p.distanceTo(f.pos)<r){
         if(m.reverse){
@@ -931,12 +936,13 @@ function tick(dt){
   }
   if(link>0&&(link-=dt)<=0)stage=0
   if(!wave&&(next-=dt)<=0)spawn()
-  if(objective){
+  souls.tick(dt,foes)
+  if(objective&&!souls.choosing){
     settle-=dt
     if(!routeActive&&settle<=0&&settle>-2){routeActive=true;goal=objective.clone();settle=-3}
     if(!posts.length&&p.distanceTo(objective)<5.85&&settle<=0)spawn()
   }
-  if(posts.length&&foes.length<=4){
+  if(posts.length&&foes.length<=4&&!souls.choosing){
     const near=posts.find(a=>p.distanceTo(a.pos)<(objective?6.2:4.2))
     if(near)engagePost(near)
   }
@@ -1093,7 +1099,7 @@ function tick(dt){
       hp=hp>0?Math.min(store.hp,hp+18):0
       objective=posts.reduce((a,b)=>p.distanceTo(a.pos)<p.distanceTo(b.pos)?a:b).pos
       settle=.95
-      announce('据点已清　·　橙点可自由选攻',.94)
+      if(!souls.offer())announce('据点已清　·　橙点可自由选攻',.94)
     }else if(pending>=0){
       // Let the killing stroke, debris and knockback finish before the close-up.
       if(!arrivalDelay)arrivalDelay=Math.min(.74,Math.max(.48,(move?.duration||0)-(move?.t||0)+.08))
@@ -1257,6 +1263,7 @@ onkeydown=e=>{
   if(mode!=='play')return
   if(e.ctrlKey||e.metaKey||e.altKey)return
   if(skipArrival()&&!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)&&!e.code.startsWith('Arrow'))return
+  if(souls.choosing&&/^Digit[123]$/.test(e.code))return souls.choose(Number(e.code.at(-1))-1)
   if(boon&&(e.code==='Digit1'||e.code==='Digit2'))return takeBoon(e.code==='Digit1'?'ward':'gust')
   keys[e.code]=true
   lastTap=null

@@ -1,16 +1,47 @@
 const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 const code=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:fs.readFileSync('main.js','utf8').replaceAll('requestAnimationFrame(frame)','window.ready=true')+`
 window.entry=()=>{for(let i=0;i<45;i++){time+=1/60;tick(1/60)}frame(last+1000/60)}
+window.settleCards=()=>{for(let j=0;j<17;j++)frame(last+1000/24)}
+window.soulTrial=(kind)=>{
+  const events=[]
+  const dummy={pos:p.clone().add(V(0,0,-1.3)),hp:500}
+  const testHud=document.createElement('div')
+  const trial=spirits(testHud,fx,tone,(_,d)=>events.push(d))
+  trial.offer()
+  if(kind===0)trial.tick(5,[])
+  else trial.choose(kind)
+  trial.cast(['spin','roll','vault'][kind],p,V(0,0,-1))
+  for(let i=0;i<60;i++)trial.tick(1/60,[dummy])
+  trial.clear();fx.clear()
+  return events
+}
+window.fieldScene=(n)=>{
+ for(let i=0;i<n;i++){
+   if(i<32&&i%3===0)frame(last+1000/60)
+   else {time+=1/60;tick(1/60);fx.paint(1/60,true,time,p,0,0,null)}
+   if(souls.choosing)break
+ }
+ frame(last+1000/60)
+ return [kills,souls.choosing]
+}
+window.fightThrough=()=>{
+ for(let i=0;i<30000&&mode==='play';i++){
+   if(foes.length===1)target=foes[0]
+   if(available()&&energy>=100&&foes.some(f=>f.pos.distanceTo(p)<4))burst()
+   time+=1/60;tick(1/60)
+ }
+ return [mode,wave,kills,hp]
+}
 window.runUntil=(phase,attack,rage=false)=>{
  let f=foes[0]
  if(rage)f.hp=.46*f.max
  hp=100;immune=0
  for(let i=0;i<1000&&mode==='play';i++){
    // Keep the requested phase stable despite auto-attacks after a dive.
-   if(!rage)f.hp=f.max
+   f.hp=rage?.46*f.max:f.max
    time+=1/60;tick(1/60)
    if(i%10===0)fx.paint(1/6,true,time,p,0,0,null)
-   const progress=phase==='action'?({mountain:.18,skyfall:.74,storm:.31,breach:.76}[attack]??.48):attack==='mountain'?.77:.48
+   const progress=phase==='action'?({glacier:.36,rime:.29,mountain:.18,skyfall:.74,storm:.31,breach:.76}[attack]??.48):attack==='mountain'?.77:.48
    if(f.duel.phase===phase&&f.duel.move===attack&&f.duel.progress>progress&&f.duel.enraged===rage)break
  }
  frame(last+1000/60)
@@ -31,13 +62,37 @@ try{
  p.setDefaultTimeout(90000)
  p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,900))}})
- await p.setContent(fs.readFileSync('index.html','utf8').replace('<script defer src="play.js"></script>',''))
- await p.addScriptTag({content:code})
+ const dir=fs.mkdtempSync(require('path').join(require('os').tmpdir(),'siege-lords-'))
+ try{
+   fs.copyFileSync('index.html',dir+'/index.html')
+   fs.writeFileSync(dir+'/play.js',code)
+   await p.goto(require('url').pathToFileURL(dir+'/index.html').href)
+ }finally{
+   fs.unlinkSync(dir+'/index.html');fs.unlinkSync(dir+'/play.js');fs.rmdirSync(dir)
+ }
  await p.waitForFunction(()=>window.ready)
  const shot=name=>p.screenshot({path:name+'.jpg',quality:95})
  await shot('menu')
- const lists=[['rush','frost'],['fire','nova'],['slash','mountain','cross','soul','crush'],['pincer','breach'],['feathers','sunfall'],['storm','skyfall','breath','tail','coil']]
+ const opening=process.argv.includes('--opening')
+ if(opening){
+   await p.click('#start')
+   await p.evaluate(()=>fieldScene(47))
+   await shot('snow-hud')
+   const offer=await p.evaluate(()=>fieldScene(1800))
+   console.log(offer);assert.deepEqual(offer,[7,true])
+   await p.evaluate(()=>settleCards())
+   await shot('snow-souls')
+   await p.keyboard.press('Digit1')
+   assert.equal(await p.textContent('#soulSign'),' 逐月')
+   for(const [i,expected] of [[24],[38],[41,41,41]].entries()){
+     const hits=await p.evaluate(i=>soulTrial(i),i)
+     console.log('spirit',i,hits);assert.deepEqual(hits,expected)
+   }
+   await p.click('#pause');await p.click('#quit')
+ }
+ const lists=[['rush','rime','glacier','frost'],['fire','nova'],['slash','mountain','cross','soul','crush'],['pincer','breach'],['feathers','sunfall'],['storm','skyfall','breath','tail','coil']]
  for(const [id,list] of lists.entries()){
+   if(opening&&id!==0)continue
    if(process.argv.includes('--east')&&id<3)continue
    if(process.argv.includes('--giants')&&![2,3,5].includes(id))continue
    await p.click('#lordsOpen')
@@ -52,7 +107,7 @@ try{
       const r=await p.evaluate(a=>runUntil('cast',a),attack)
       console.log(r)
       await shot('lord-'+attack)
-      if(id>=3||attack==='mountain'){
+      if(id>=3||attack==='mountain'||id===0){
         const active=await p.evaluate(a=>runUntil('action',a),attack)
         assert.equal(active[0],'action')
         await shot('action-'+attack)
@@ -62,6 +117,11 @@ try{
    }
    const rage=await p.evaluate(a=>runUntil('cast',a,true),list[0])
    assert.equal(rage[2],true)
+   if(id===0){
+     const ice=await p.evaluate(()=>runUntil('cast','glacier',true))
+     console.log(ice);assert.equal(ice[3],7)
+     await shot('rage-glacier')
+   }
    if(id===2){
      for(const a of ['reverse','mountain']){
        const state=await p.evaluate(name=>runUntil('cast',name,true),a)
@@ -81,6 +141,11 @@ try{
    await p.click('#start')
    assert.deepEqual(await p.evaluate(()=>reviveLord()),['play',1,id,false])
    await p.click('#pause');await p.click('#quit')
+ }
+ if(opening){
+   await p.click('#start')
+   const result=await p.evaluate(()=>fightThrough())
+   console.log(result);assert.deepEqual(result.slice(0,3),['end',10,222]);assert.ok(result[3]>0)
  }
  assert.deepEqual(errors,[])
 }finally{await b.close()}

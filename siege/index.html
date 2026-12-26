@@ -335,6 +335,76 @@ body,#stage{background:#080707}
 #menu .top{gap:10px}
 #menu .wallet{left:calc(-1245px + 100% + 42px)}
 </style>
+<style>
+/* In combat, keep ink at the edges and leave the centre clear for attack tells. */
+#hud{
+  --brass:#d5b57e;--vellum:#fff0cf;
+  --wash:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 80' preserveAspectRatio='none'%3E%3Cpath fill='%230a0c10' fill-opacity='.89' d='M4 22 42 11 9 12 93 4 292 3 388 8 357 11 396 13 380 27 390 26 375 42 395 39 374 57 385 63 321 71 351 73 137 76 14 71 47 67 0 62 18 55 8 47 35 44 7 40 23 28Z'/%3E%3Cpath stroke='%23171110' stroke-width='2' opacity='.8' d='M16 7 218 3M235 78 388 68M368 20 400 18M334 65 399 55M0 33 83 23M6 66 90 73'/%3E%3C/svg%3E");
+  background:linear-gradient(#070912a6,transparent 19% 80%,#080910a6);
+  box-shadow:inset 0 0 84px #05040a4d;color:var(--vellum);text-shadow:0 2px 3px #030405
+}
+#hud .status{top:20px;left:30px}
+#hud .status:before{content:"";position:absolute;inset:0 -26px -6px -19px;background:var(--wash) center/100% 100%;opacity:.75}
+#hud .face{position:relative;width:80px;height:80px;border:2px solid var(--brass);box-shadow:0 0 0 3px #151216,0 0 0 4px #9b7852,0 6px 12px #080608cf}
+#hud .face:after{content:"";position:absolute;inset:-8px;border:1px solid #efc785;border-color:#efc785 transparent #e7ac67 transparent;border-radius:50%;transform:rotate(-32deg)}
+#hud .meters{position:relative;width:242px;margin-left:-12px}
+#hud .row{font-size:23px;letter-spacing:3px;margin:0 0 4px;padding-left:22px}
+#hp{font:600 16px Georgia,serif;letter-spacing:1px;color:#f7e9d2}
+#hud .track{position:relative;height:16px;transform:skew(-23deg);padding:2px;border-color:#bf9664;background:#171319;box-shadow:0 1px 4px #000b}
+#hud .track+.track{height:10px;width:90%;padding:1px;border-color:#a6885f;margin-top:4px}
+#hud .track:after{content:"";position:absolute;inset:2px 2px 2px 10px;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#2413148c calc(20% - 1px) 20%)}
+#health{background:linear-gradient(#ff9c70 0,#e54b34 23%,#a41e20 86%,#671018)}
+#stamina{background:linear-gradient(#fff0c2,#ad8548)}
+#kills{top:95px;left:114px;font:600 16px/24px var(--kai);color:#f7deaf;text-shadow:0 1px 3px black,0 0 6px #000;white-space:nowrap}
+#wave,#timing,#bossCall,#notice{background:var(--wash) center/100% 100%;color:var(--vellum)}
+#wave{top:19px;min-width:304px;text-align:center;padding:14px 54px;font-size:23px;letter-spacing:2px}
+#wave:after{bottom:5px;background:linear-gradient(90deg,transparent,#e1b570 36% 64%,transparent)}
+#wave:before{content:"";position:absolute;width:6px;height:6px;left:calc(50% - 3px);bottom:2px;background:#ffdb8d;transform:rotate(45deg);box-shadow:0 0 6px #fdaf54}
+#notice{top:12%;font-size:23px;padding:10px 40px;letter-spacing:2px;background:linear-gradient(90deg,transparent,#120e1199 20% 80%,transparent);text-shadow:0 2px 5px #000}
+#timing{padding:12px 48px;bottom:48px;color:#ffe6a5}
+#combo{right:3%;top:17%;font-size:38px;color:#ffe6ae;letter-spacing:2px;text-shadow:1px 2px #772511,0 2px 8px #080409;isolation:isolate}
+#combo:not(:empty):before{content:"";position:absolute;inset:-7px -26px -8px -22px;z-index:-1;transform:rotate(-5deg);background:var(--wash) center/100% 100%;opacity:.72}
+#map{right:114px;top:17px;width:226px;height:72px;background:linear-gradient(90deg,transparent,#090a13b3 20% 80%,transparent)}
+#hud .top{top:27px;right:34px}
+#pause{width:55px;height:55px;padding:0;border:1px solid var(--brass);border-radius:50%;background:#100f14d9;box-shadow:inset 0 0 0 4px #0b0b10, inset 0 0 0 5px #ad8a5a9c,0 3px 8px #0006}
+#pause:before,#pause:after{display:none}
+#pause svg{width:24px;height:24px;fill:var(--vellum);stroke:none}
+#bossbar{left:50%;width:474px;top:14px;height:73px;padding:6px 29px 4px 83px;background:var(--wash) center/100% 100%}
+#bossbar i{left:10px;box-shadow:0 0 0 3px #0d0b0d,0 0 0 4px #be975c,0 3px 10px #000}
+#bossbar .bossTitle{font-size:23px}
+#bossbar .bossTrack{height:13px;margin-top:4px}
+#bossCall:not(:empty){margin:8px -5px 0 -51px;font-size:20px;line-height:34px}
+#bossbar.locked #bossCall{color:#ffe2a0}
+#hud:has(#bossbar:not([hidden])) #notice{top:17%;font-size:21px}
+#verse{bottom:66px;left:20px;padding:15px 40px 17px 30px;background:var(--wash) center/100% 100%;border:none}
+#verse b{font-size:20px}
+#verse span{font-size:18px}
+#spend{bottom:21px;left:34px;letter-spacing:0;font-size:16px;color:#f5e8d5;text-shadow:0 1px 4px #000,0 1px 6px #000}
+#march{bottom:45px;min-width:255px;background:var(--wash) center/100% 100%;border:none;box-shadow:none;padding:15px 29px;font-size:21px;color:#ffe3ab}
+#march:before,#march:after{inset:7px 22% auto;width:56%;height:1px;background:linear-gradient(90deg,transparent,#dbb16d,transparent);transform:none}
+#march:after{top:auto;bottom:6px}
+/* Circular seals retain generous touch targets. The dark arcs leave the field visible. */
+#hud .actions{right:39px;bottom:44px;gap:20px}
+#hud .round{--accent:#f3d499;--well:#553621;color:var(--accent);border:1px solid var(--accent);background:radial-gradient(ellipse at 46% 35%,var(--well),#0d0e16ed 66%);box-shadow:0 0 0 3px #0b0b10db,0 0 0 4px #d0ad79aa,0 5px 14px #000a,inset 0 0 15px #060409}
+#hud .round:before{content:"";position:absolute;inset:4px;border:1px solid var(--accent);border-right-color:transparent;border-radius:50%;opacity:.58;transform:rotate(32deg);pointer-events:none}
+#hud .round:not(:disabled):active{transform:scale(.91);filter:brightness(1.55)}
+#hud .round strong{bottom:-15px;padding:4px 16px 5px;color:var(--vellum);font-size:18px;line-height:22px;background:var(--wash) center/100% 100%;letter-spacing:1px}
+#hud .round svg{margin-top:-6px;width:61%;height:61%;stroke-width:2.1;filter:drop-shadow(0 1px 3px #060303)}
+#hud #vault{--accent:#ffcb91;--well:#743523;bottom:131px;right:127px}
+#hud #parry{--accent:#a6effa;--well:#175267;right:237px;bottom:37px}
+#hud #dash{--accent:#ffedc9;--well:#504537}
+#hud #burst{width:112px;height:112px;--accent:#ecaf58;--well:#832512;filter:none}
+#hud #burst:before{z-index:1}
+#hud #burst:enabled{box-shadow:0 0 0 3px #541a10,0 0 0 5px #ffc563,0 0 27px #fe6a19}
+#hud #burst:enabled .icon{filter:saturate(1.2)}
+#hud #burst:disabled .icon{filter:saturate(.7)}
+#energy{font-size:25px;text-shadow:0 1px 3px #000,0 0 8px #040205}
+#hud .round.instant{color:#fff8ce;box-shadow:0 0 0 3px #fff3bc,0 0 25px #ff9d18,inset 0 0 22px #ff9c3699}
+#hud #parry.instant{color:#ddffff;box-shadow:0 0 0 3px #b9fcff,0 0 23px #59dbff,inset 0 0 20px #54caff88}
+@media (pointer:fine){
+  #hud .round:after{content:attr(data-key);position:absolute;right:-7px;top:0;min-width:22px;height:21px;padding:0 3px;border:1px solid #c0a678;background:#100f14;color:#f5e3c9;border-radius:4px;font:600 14px/21px Georgia,serif;box-shadow:0 2px 3px #0007;pointer-events:none}
+}
+</style>
 </head>
 <body>
 <div id="stage">
@@ -407,7 +477,7 @@ body,#stage{background:#080707}
   <div id="bossbar" hidden><i></i><div class="bossTitle"><span id="bossName"></span><span id="bossPhase"></span></div>
     <div class="bossTrack"><div id="bosslife"></div></div><div id="castFill"></div><div id="bossCall"></div></div>
   <div id="timing"></div><button id="returnCut" hidden><b>回身斩</b><small>点按追击　/　F</small><i></i></button>
-  <div class="top"><button id="pause" class="bevel">Ⅱ 暂停</button></div>
+  <div class="top"><button id="pause" class="bevel" aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button></div>
   <div id="spend">双击翻滚　滑动突袭　长按蓄力　金光时翻滚可瞬闪</div>
   <div id="boons" hidden>
   <label>择一灯魂 · 本次征途可叠加 · 入阵默认守灯</label>
@@ -416,10 +486,14 @@ body,#stage{background:#080707}
 </div>
 <aside id="verse" hidden><b></b><span></span></aside>
   <div class="actions">
-    <button id="vault" class="round" aria-label="踏空坠 G"><svg viewBox="0 0 50 50"><path d="m7 11 14 19 3-7 10 10 6-5-10-11 7-2Z M5 38l14-4-4 6 14-3-2 5 15-7 M16 7l7 5 M32 6l9 6"/></svg><i></i><strong>踏空坠</strong></button>
-    <button id="parry" class="round" aria-label="架刀 R"><svg viewBox="0 0 50 50"><path d="m25 5 16 7-3 16-13 15-13-15-3-16Z M12 34l26-23 M22 25l-4-6 M22 25l7 1 M28 31l3-4"/></svg><i></i><strong>架刀</strong></button>
-    <button id="dash" class="round"><svg viewBox="0 0 52 52"><path d="m6 28 19-18-4 12h23L25 41l5-13ZM4 37h14M35 14h14"/></svg><strong>翻滚</strong></button>
-    <button id="burst" class="round"><i class="icon" id="skillIcon"></i><span id="energy"></span><strong id="skillName"></strong></button>
+    <button id="vault" class="round" data-key="G" aria-label="踏空坠 G">
+      <svg viewBox="0 0 52 52" aria-hidden="true"><path d="M25 38 20 17 25 7 30 17Z" fill="currentColor"/><path d="M9 9 17 24M43 9 34 24M6 21 16 31M45 21 35 31M3 41 17 36 13 43 26 40 38 43 35 36 49 41"/></svg>
+      <i></i><strong>踏空坠</strong></button>
+    <button id="parry" class="round" data-key="R" aria-label="架刀 R">
+      <svg viewBox="0 0 52 52" aria-hidden="true"><path d="M26 5Q33 11 44 12C44 29 36 40 26 46 16 40 8 29 8 12Q19 11 26 5Z"/><path d="M26 12Q32 16 38 16L26 37 14 16Q20 16 26 12Z" fill="currentColor" fill-opacity=".22"/><path d="M26 12V37M17 21 26 27 35 21"/></svg>
+      <i></i><strong>架刀</strong></button>
+    <button id="dash" class="round" data-key="空格"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M12 32Q17 9 39 14L35 7 49 17 35 25 39 19Q22 15 12 32Z" fill="currentColor" stroke="none"/><path d="M40 25Q35 46 10 40L15 46 2 37 15 30 11 35Q30 40 40 25Z" fill="currentColor" stroke="none"/><path d="M3 29Q8 13 24 8M49 27Q45 39 32 46M22 27 26 22 30 27 26 32Z"/></svg><strong>翻滚</strong></button>
+    <button id="burst" class="round" data-key="E"><i class="icon" id="skillIcon"></i><span id="energy"></span><strong id="skillName"></strong></button>
   </div>
 </section>
 <section id="shop" class="layer" hidden>

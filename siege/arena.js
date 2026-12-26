@@ -1,4 +1,5 @@
 import {landmarks} from './landmarks'
+import {snowPine} from './snow-grove'
 import road from './art/road.png'
 import {sections} from './route'
 import court from './art/court.png'
@@ -34,6 +35,7 @@ export function arena(T, scene) {
     if(i===1)continue
     const field=new T.Mesh(new T.PlaneGeometry(b-a,d*2+1.55),new T.MeshBasicMaterial({map:maps[i<3||i===6||i===8?0:1],color:[,,0xffefdd,,,0x91baad,0x86d4ae,0x70adc8,0xfd956e,0xb37158,0xffb88c,0x9885b1,0xa699df,0x8274ae,0xb894cf][i]??0xf7faff}))
     field.rotation.x=-Math.PI/2;field.position.x=(a+b)/2
+    if(i===0)field.material.color.set(0xc7d5ef)
     if(i===2)field.rotation.z=Math.PI
     scene.add(field)
   }
@@ -114,6 +116,13 @@ export function arena(T, scene) {
   const pineShape=new T.ConeGeometry(1,1,8).toNonIndexed()
   const trunk=0x39282a,ice=0xbdd6f5
   function pine(x,z,h){
+    if(x<=17){
+      const id='solid'+Math.floor(x/12)+'/'+Math.floor(z/16)
+      if(!chunks.has(id))chunks.set(id,{kind:'solid',v:[],c:[]})
+      const b=chunks.get(id)
+      snowPine(T,b.v,b.c,x,z,h,Math.floor(20000+x*233+z*97),3)
+      return
+    }
     part(x,h*.29,z,h*.09,h*.78,h*.09,trunk)
     for(let j=0;j<4;j++){
       const w=h*(.33-.049*j),y=h*(.34+j*.17)

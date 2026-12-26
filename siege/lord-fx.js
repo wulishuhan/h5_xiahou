@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // A floor imprint and a single batch of airborne ribbons per impact.
 // All positions are local to the impact. +Z points down the attack lane.
-const duration={mountain:.92,storm:.57,skyfall:1.03,rage:.92,breach:.86}
+const duration={mountain:.92,storm:.57,skyfall:1.03,rage:.92,breach:.86,glacier:.69}
 const plane=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2)
 const floorVertex=`
   varying vec2 q;
@@ -46,6 +46,11 @@ const floorFragment=`
       body+=.62*exp(-6.*t-2.*r);
       body*=smoothstep(.01,.27,r);
       core*=smoothstep(.01,.14,r);
+      #ifdef GLACIER
+        float spoke=abs(sin(3.*a))*(r+.06);
+        core+=hairline(spoke,.012)*smoothstep(.07,.35,r)*(1.-smoothstep(.77,.98,r));
+        body+=exp(-9.*spoke)*(1.-smoothstep(.42,.9,r))*(1.-t);
+      #endif
     #endif
     vec3 c=mix(pigment,vec3(1.,.97,.79),clamp(core,0.,1.));
     gl_FragColor=vec4(c,min(1.,body+core)*(1.-smoothstep(.24,1.,t)));
@@ -66,6 +71,9 @@ const airVertex=`
     p.y-=motion.w*t*t;
     #ifdef STORM
       p.x+=sin(p.y*19.+floor(age*7.)*5.)*.078*min(1.,p.y);
+    #endif
+    #ifdef GLACIER
+      p.y*=smoothstep(0.,.19,t)*(1.-smoothstep(.53,.97,t));
     #endif
     vec4 view=modelViewMatrix*vec4(p,1.);
     vec2 tangent=(modelViewMatrix*vec4(normal,0.)).xy;
@@ -104,7 +112,15 @@ function ribbons(kind){
       if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
     }
   }
-  if(kind==='storm'){
+  if(kind==='glacier'){
+    // Five tapering splinters behind a taller central spike.
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI*.4,r=i?.47:0,x=r*Math.sin(a),z=r*Math.cos(a),h=i?.81+rand()*.7:2.18
+      strip([[x,.03,z,.32],[x*1.28,h*.29,z*1.28,1],[x*1.86,h,z*1.86,0]],
+        i?.215:.32,i*.014,.86,undefined,.91)
+      strip([[x,.06,z,.7],[x*1.86,h,z*1.86,0]],.053,i*.014,.86)
+    }
+  }else if(kind==='storm'){
     // Two strikes along a jagged channel, with short lived side branches.
     const path=[[0,0,0,1.5]]
     for(let i=1;i<=20;i++){
@@ -142,7 +158,7 @@ function ribbons(kind){
     }
   }
   const lane=kind==='mountain',rising=kind==='rage'
-  for(let j=0;j<(kind==='storm'?19:60);j++){
+  for(let j=0;j<(kind==='storm'||kind==='glacier'?19:60);j++){
     const a=rand()*Math.PI*2,x=Math.sin(a),z=Math.cos(a),base=lane?rand()*7.15:0
     const reach=lane?1.46:.61,velocity=(.25+rand()*.91)*reach
     const h=rising?1.69:lane?2.5:.85

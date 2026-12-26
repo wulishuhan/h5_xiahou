@@ -157,6 +157,17 @@ export function sculptLord(id){
     },8,6)
   }
   ball(head,dark,0,.04,-.04,.617,.69,.53)
+  if(frost){
+    // Raised overlapping lames follow the curve of the helmet down the nape.
+    for(let j=-2;j<=2;j++){
+      const x=j*.19,h=Math.sqrt(1-(x/.63)**2)
+      const ridge=[[x,.68*h,.2],[x,.77*h,-.07],[x,.62*h,-.4*h],[x,.26*h,-.57*h],[x*1.12,-.17,-.62*h]]
+      horn(head,j%2?0x466692:0x6988b4,ridge,[.036,.12,.141,.128,.012],false,.72)
+      horn(head,metal,ridge.map(([x,y,z])=>[x,y+.063,z-.067]),[.01,.03,.042,.032,0])
+    }
+    ball(head,metal,0,.55,-.494,.152,.186,.078)
+    ball(head,light,0,.557,-.54,.086,.122,.061,true)
+  }
   const face=fox?[133,277,246,294]:king?[146,244,242,338]:[142,234,245,344]
   plaque(head,face,(x,v)=>{
     const r=(fox?.57:.62)*(1-(fox?.62:.33)*v**3)
@@ -180,6 +191,16 @@ export function sculptLord(id){
     plaque(arm,[s<0?3:352,fox?626:553,157,266],(x,v)=>[r*Math.sin(x*1.6),r*(.88-1.78*v),r*(Math.cos(x*1.6)+.09)],14,10)
     band(arm,metal,0,-.26,0,r,.06)
     band(arm,metal,0,-.71,0,r*.7,.075)
+    if(frost){
+      for(let j=0;j<3;j++){
+        const x=s*(.24-.08*j),z=.19-j*.17
+        horn(arm,j===1?metal:0x558dbe,[[x,.11,z],[x+s*.19,.33,z-.04],[x+s*.35,.58+.1*j,z-.14]],[.156,.102,0])
+        horn(arm,light,[[x,.1,z+.13],[x+s*.18,.33,z+.065],[x+s*.35,.58+.1*j,z-.14]],[.022,.034,0],true)
+      }
+      band(arm,0x284577,0,-.51,0,.255,.29,1)
+      for(const y of [-.4,-.61])band(arm,metal,0,y,0,.269,.049,1)
+      add(arm,new T.OctahedronGeometry(1).scale(.075,.14,.048).translate(0,-.5,.262),light,true)
+    }
     if(king){
       // Shingled pauldrons with distinct rims, rivets and bracers.
       for(let j=0;j<3;j++){
@@ -246,6 +267,9 @@ export function sculptLord(id){
         horn(blade,light,[[side*.13,z+.06,.09],[side*.15,z+.43,.09],[0,length+.21,.09]],[.044,.029,0],true)
       }
       horn(blade,0xa2d9ff,[[0,z,0],[0,z+.25,0],[0,length,0],[0,length+.21,0]],[.13,.182,.104,0],false,.58)
+      horn(blade,0x5276a7,[[0,z,0],[-.41,1.48,0],[-.53,1.84,0],[-.4,2.18,0]],[.16,.19,.11,0],false,.48)
+      horn(blade,light,[[-.24,1.26,.06],[-.56,1.46,.07],[-.59,1.87,.05],[-.4,2.18,0]],[.043,.051,.033,0],true)
+      for(const y of [-.83,-.64,.56,.88,1.04])band(blade,metal,0,y,0,.091,.052,1)
     }
   }
 
@@ -271,7 +295,7 @@ export function sculptLord(id){
     for(const g of geos)g.dispose()
   }
   pieces.clear()
-  root.scale.setScalar([.94,.85,1.66,1.36,1.04,1.4][id])
+  root.scale.setScalar([1.12,.85,1.66,1.36,1.04,1.4][id])
   let last=0
   const handBasis=new T.Quaternion(),edgeBasis=new T.Euler(0,0,0,'YXZ'),grip=V()
   const bladeRoll=new T.Quaternion(),bladeAxis=V(0,1,0)
@@ -301,6 +325,34 @@ export function sculptLord(id){
       wings[i].rotation.set(.118*Math.sin(phase*.61+i)-.26*lift,0,s*(.085*Math.cos(phase*.7)-.27*lift-.23*rage.value))
     }
     halo.rotation.z=t*.32;halo.scale.setScalar(1+.17*lift+.13*rage.value)
+    if(frost&&(state.move==='rime'||state.move==='glacier')&&(state.casting||state.action)){
+      const sweep=state.move==='rime'
+      const elapsed=state.action?state.progress*state.duration:0
+      const load=state.casting?T.MathUtils.smoothstep(u,0,.8):1
+      const stroke=T.MathUtils.smoothstep(elapsed,0,sweep?.16:.105)
+      const relax=state.action?1-T.MathUtils.smoothstep(state.progress,sweep?.45:.42,1):1
+      const brace=load*relax,down=stroke*brace,up=brace-down
+      // The two attacks share a planted lead foot but use different planes of motion.
+      body.position.y=1.06+(sweep?-.125*brace:.22*up-.26*down)
+      body.rotation.set(.065+(sweep?.14*brace:-.19*up+.54*down),
+        sweep?-.97*up+1.08*down:.28*up-.26*down,.10*up-.14*down,'YXZ')
+      head.rotation.set(-.38-.58*body.rotation.x,-body.rotation.y*.69,.05*brace)
+      legs[0].rotation.set(-.47*brace,0,-.16-.17*brace)
+      legs[1].rotation.set(.39*brace,0,.16+.14*brace)
+      arms[0].rotation.set(-.34-(sweep?.88*brace:2.15*up+.45*down),-.17+.32*down,-.35-.17*up)
+      arms[1].rotation.set(-.34-.64*up+.37*down,.17-.64*down,.35+.73*brace)
+      for(let i=0;i<2;i++)wings[i].rotation.set(-.45*up+.3*down,0,(i?1:-1)*(-.55*up-.22*down))
+      const blade=weapons[0]
+      handBasis.multiplyQuaternions(body.quaternion,arms[0].quaternion)
+      grip.copy(blade.position).applyQuaternion(arms[0].quaternion).add(arms[0].position)
+        .applyQuaternion(body.quaternion).add(body.position)
+      const pitch=sweep?1.41*up+1.69*down:.46*up+2.18*down
+      edgeBasis.set(Math.min(pitch,Math.acos(T.MathUtils.clamp((.06-grip.y)/2.44,-1,1))),
+        sweep?-1.51*up+1.29*down:-.37*up+.24*down,0,'YXZ')
+      blade.quaternion.setFromEuler(edgeBasis).premultiply(handBasis.invert())
+      // Blend back to the resting polearm instead of snapping upright on recovery.
+      blade.quaternion.slerp(handBasis.setFromEuler(edgeBasis.set(.75,.34,-.53,'XYZ')),1-brace)
+    }
     if(king){
       const heavy=state.move==='mountain',side=state.move==='reverse'?1:-1
       const strike=heavy||state.move==='slash'||state.move==='reverse'

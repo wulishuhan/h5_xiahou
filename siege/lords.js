@@ -3,7 +3,7 @@ import {portraits,eastArt} from './lord-model'
 import {limit,pathTo} from './route'
 
 export const lords=[
-  {name:'寒戟 · 霜獠',place:'断魂桥',hp:310,color:'#6cdfff',art:'冰魄突阵',tip:'侧滚避开冲锋，追击停步的霜獠。',moves:['rush','frost'],rage:['rush','rush','frost'],speed:3.65},
+  {name:'寒戟 · 霜獠',place:'断魂桥',hp:310,color:'#6cdfff',art:'冰魄突阵',tip:'侧闪突阵，绕背避横扫。冰棘从脚下向两侧绽开，沿桥冲出冰墙。',moves:['rush','rime','glacier','frost'],rage:['rush','glacier','rime','frost'],speed:3.65},
   {name:'焰狐 · 赤翎',place:'赤旗营',hp:435,color:'#ff7543',art:'三烬连星',tip:'火印依次引爆，贴身躲过外圈。',moves:['fire','nova'],rage:['fire','nova','fire'],speed:3.1},
   {name:'玄甲鬼王',place:'烬夜关',hp:820,color:'#d78bff',art:'双刃断岳',tip:'快刀后别急着滚。重刀锁定变金再侧闪，狂暴时多一刀。',moves:['slash','cross','soul','crush'],rage:['slash','soul','slash','cross','crush'],speed:3.55},
   {name:'沉舟 · 铁螯',place:'沉舟渡',hp:465,color:'#58efff',art:'断潮双钳',tip:'绕到钳后，起跳时离开落点。',moves:['pincer','breach'],rage:['breach','pincer','pincer'],speed:3.75},
@@ -17,6 +17,8 @@ const attacks={
   reverse:['回锋 · 二刀','反手追斩',.46,.22,9,4.05],
   mountain:['断岳 · 重刀','等金光再侧闪',1.48,.46,26,6.8],
   rush:['冰魄突阵','向两侧闪避',1.16,.34,17,8.3],
+  rime:['霜镰横扫','绕至背后',.59,.42,12,3.9],
+  glacier:['冰棘封桥','穿过冰墙',.94,1.06,16,9.6],
   frost:['碎冰震','退出冰圈',1.07,.28,16,3.7],
   fire:['三烬连星','离开脚下的火印',1.14,.67,14,7.2],
   nova:['赤焰回廊','贴近焰狐',1.17,.34,17,5.2],
@@ -141,7 +143,7 @@ export function beginLord(f,id,world,solo,fx,tone){
     f.plumes??=Array.from({length:5},gildedFeather)
     for(const m of f.plumes){m.visible=false;world.add(m)}
   }
-  if(!f.stamps)f.stamps=Array.from({length:id===5?9:5},sigil)
+  if(!f.stamps)f.stamps=Array.from({length:id===5?9:id===0?7:5},sigil)
   for(const m of f.stamps){m.visible=false;world.add(m)}
   f.duel={id,solo,phase:'intro',left:1.96,duration:1.96,index:0,progress:0,enraged:false,areas:[]}
   fx.pulse(f.pos,3,Number('0x'+b.color.slice(1)),.1,.7)
@@ -205,7 +207,18 @@ export function lordStep(f,p,time,dt,api){
       s.dir=dir.clone();s.scored=false;s.past=0
       const q=s.origin
       const side=v(dir.z,-dir.x)
-      if(s.move==='storm'){
+      if(s.move==='rime'){
+        s.areas=[{...disk(q,s.enraged?4.92:4.42,0,.075),sector:s.enraged?.055:.29,dx:dir.x,dz:dir.z}]
+      }else if(s.move==='glacier'){
+        // Anchor the fracture on cast, so crossing its path beats following it.
+        s.areas=[disk(p,1.46,0,.09)]
+        for(const j of [1,2])for(const h of [-1,1]){
+          s.areas.push(disk(p.clone().addScaledVector(side,j*h*2.25),1.32,0,.09+.205*j))
+        }
+        if(s.enraged)for(const h of [-1,1]){
+          s.areas.push(disk(p.clone().addScaledVector(dir,h*2.64),1.36,0,.77))
+        }
+      }else if(s.move==='storm'){
         const count=s.enraged?8:6
         s.areas=[disk(p,1.66)]
         for(let j=0;j<count;j++){
@@ -296,6 +309,12 @@ export function lordStep(f,p,time,dt,api){
       u.progress.value=clamp(progress-a.delay*.44+(s.action?s.progress*.4:0),0,1)
       u.sector.value=a.sector||0
       u.tint.value.set(s.locked?0xffb32b:ink);u.impact.value=s.locked?.48:0
+      if(s.move==='glacier'||s.move==='rime'){
+        const eta=(s.casting?s.left:s.left-s.duration)+a.delay
+        u.progress.value=clamp(1-eta/(attacks[s.move][2]+a.delay),0,1)
+        u.impact.value=.72*clamp(1-eta/.22,0,1)
+        if(eta<.22)u.tint.value.setHex(0xc2fbff)
+      }
       if(feather){
         const plume=f.plumes[i],flight=s.action?s.progress:0
         plume.visible=true
@@ -328,7 +347,21 @@ export function lordStep(f,p,time,dt,api){
       }else if(!s.scored&&contains(a,p)){damage(f,attacks[s.move][4]);s.scored=true}
       a.spent=true;m.visible=false
       const at=rush?f.pos:line?v(s.areas[0].x,s.areas[0].z+6.5):v(a.x,a.z)
-      if(s.move==='skyfall'||s.move==='storm'){
+      if(s.move==='glacier'){
+        api.vfx.strike('glacier',at,s.dir,a.r,ink)
+        fx.sparks(at,'#ceffff',11)
+        if(!i)fx.fracture(at,a.r*1.2)
+        if(i%2===0)tone(750+i*61,.29,198,.11,'triangle')
+      }else if(s.move==='rime'){
+        fx.slash(f.pos,f.obj.rotation.y,a.r,ink,-.14,.3,.95)
+        fx.slash(f.pos,f.obj.rotation.y,a.r*.84,0xe3ffff,-.07,.22,1.04)
+        const spread=Math.acos(a.sector)
+        for(let j=-5;j<=5;j++){
+          const angle=f.obj.rotation.y+j*spread/5
+          fx.sparks(v(a.x+Math.sin(angle)*a.r,a.z+Math.cos(angle)*a.r),'#afffff',3)
+        }
+        tone(584,.22,64,.19,'triangle')
+      }else if(s.move==='skyfall'||s.move==='storm'){
         api.vfx.strike(s.move,at,s.dir,a.r,ink)
         fx.sparks(at,b.color,s.move==='storm'?9:34)
         if(s.move==='skyfall'){
