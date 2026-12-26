@@ -1,6 +1,6 @@
 import * as T from 'three'
 // One indexed skin, with continuous longitudinal UVs and a transported dorsal frame.
-export function jadeSpine(body,head,mat){
+export function jadeSpine(body,head,mat,tail){
   const rows=128,cols=32,pi=Math.PI,twopi=2*pi
   const g=new T.PlaneGeometry(1,1,cols,rows),pos=g.attributes.position
   const skin=mat.clone()
@@ -15,11 +15,13 @@ export function jadeSpine(body,head,mat){
     float edge=smoothstep(.92,1.,d);
     float spine=cos(U.x*6.283185);
     float belly=1.-smoothstep(-.73,-.61,spine);
-    vec3 jade=mix(vec3(.004,.045,.038),vec3(.025,.35,.165),.55+.37*spine+.08*sin(q.y*.6));
+    vec3 jade=mix(vec3(.002,.014,.034),vec3(.019,.274,.201),.55+.37*spine+.08*sin(q.y*.6));
     jade*=.64+.47*d-.42*edge;
     float wave=pow(.5+.5*cos(19.*U.y-6.*waveTime),7.);
     jade+=(.18+surge*.82)*wave*(.15+.75*crest)*vec3(.19,.86,.56);
-    jade+=crest*vec3(.074,.31,.15);
+    jade+=crest*vec3(.082,.33,.25);
+    float inlay=1.-smoothstep(.008,.037,abs(spine-.34-.075*sin(47.*U.y)));
+    jade+=inlay*vec3(.87,.49,.12)*(.74+.71*wave);
     jade+=vec3(.58,.34,.082)*(1.-smoothstep(.034,.092,abs(spine+.59)));
     vec3 etch=texture2D(art,vec2(.742+.075*abs(sin(6.283185*U.x)),.245+.075*sin(42.*U.y))).rgb;
     jade=jade*(.66+.7*etch.g)+.045*etch+smoothstep(.86,1.,d)*vec3(.12,.16,.05);
@@ -29,6 +31,12 @@ export function jadeSpine(body,head,mat){
   `)
   g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(pos.count*3).fill(1),3))
   const mesh=new T.Mesh(g,skin);mesh.frustumCulled=false;body.add(mesh)
+  const normals=g.attributes.normal
+  pos.setUsage(T.DynamicDrawUsage);normals.setUsage(T.DynamicDrawUsage)
+  const circle=Array.from({length:cols+1},(_,i)=>{
+    const a=i*twopi/cols
+    return [Math.cos(a),Math.sin(a),1+.014*Math.cos(a*10)]
+  })
   const V=()=>new T.Vector3(),points=Array.from({length:rows+1},V)
   const T0=V(),N=V(),B=V(),prev=V(),up=new T.Vector3(0,1,0),right=new T.Vector3(1,0,0)
   const M=new T.Matrix4(),fin=new T.ConeGeometry(1,1,6,5).translate(0,.5,0)
@@ -44,19 +52,21 @@ export function jadeSpine(body,head,mat){
   return (t,state,wind,strike,ascent,landing,summon,exhale)=>{
     const sweep=state.move==='tail'&&state.action,wrap=state.move==='coil'
     const swing=state.action?state.progress:0
-    const speed=t*.76
+    const speed=t*.88
+    const fury=mat.uniforms.rage.value
+    const arrival=state.phase==='intro'?Math.sin(pi*state.progress):0
     skin.uniforms.waveTime.value=t
     skin.uniforms.surge.value=Math.max(wind,summon,exhale,landing)
-    const neck=.12*Math.sin(t*2.6)+.23*summon-.47*landing
-    head.position.set(.23*Math.sin(speed*1.8),1.73+neck+(wrap?.33:0)*wind,.68+.29*strike+.51*landing+.37*exhale)
+    const neck=.15*Math.sin(t*2.6)+.32*summon-.47*landing+.29*arrival
+    head.position.set(.34*Math.sin(speed*1.8),1.91+neck+(wrap?.33:0)*wind,.68+.29*strike+.51*landing+.37*exhale)
     for(let j=0;j<=rows;j++){
-      const u=j/rows,k=1-Math.exp(-u*6),a=-1.1+u*7.65+.22*Math.sin(5*u-speed)
+      const u=j/rows,k=1-Math.exp(-u*6),a=-1.21+u*6.64+.34*Math.sin(5*u-speed)+.38*ascent*u
       const pulse=Math.sin(11*u-3*speed)
-      const radius=k*(1.53+.43*u+(wrap?.56*wind:0)+1.12*(sweep?Math.sin(pi*swing):0)*u
-        -.51*ascent+.35*landing+.12*pulse+.23*summon)
-      const y=1.87*(1-u)**4-.21-.22*u+.12*Math.sin(8*u-2*speed)+(.49+.26*pulse)*u**6
-        -.51*ascent*u+.17*summon*(1+pulse)+.46*strike*u*u
-      points[j].set(Math.sin(a)*radius,y,Math.cos(a)*radius-1.15*ascent*u)
+      const radius=k*(1.47+1.18*u+.26*fury+(wrap?.56*wind:0)+1.12*(sweep?Math.sin(pi*swing):0)*u
+        -.51*ascent+.22*landing+.21*pulse+.23*summon)
+      const y=2.04*(1-u)**4-.15-.12*u+.16*Math.sin(8*u-2*speed)+(.99+.41*pulse)*u**5
+        -.51*ascent*u+.17*summon*(1+pulse)+.46*strike*u*u+.51*Math.sin(12*u-speed*3)**2*u
+      points[j].set(Math.sin(a)*radius,y,Math.cos(a)*radius-1.15*ascent*u-.81*k+.39*pulse*u)
       points[j].lerp(head.position,Math.exp(-u*10))
     }
     for(let j=0;j<=rows;j++){
@@ -68,10 +78,20 @@ export function jadeSpine(body,head,mat){
       if(j>20)N.lerp(up,.12).addScaledVector(T0,-N.dot(T0)).normalize()
       B.crossVectors(T0,N).normalize();prev.copy(N)
       const radius=.52*(1-.19*u-.803*u**5)*(1+.035*Math.cos(14*u-speed))
+      // The transported radial frame supplies smooth seam-free normals too.
       for(let h=0;h<=cols;h++){
-        const a=h*twopi/cols,r=radius*(1+.014*Math.cos(a*10))
-        const c=Math.cos(a)*r,s=Math.sin(a)*r
-        pos.setXYZ(j*(cols+1)+h,center.x+c*N.x+s*B.x,center.y+c*N.y+s*B.y,center.z+c*N.z+s*B.z)
+        const w=circle[h],r=radius*w[2],i=j*(cols+1)+h
+        const x=w[0]*N.x+w[1]*B.x,y=w[0]*N.y+w[1]*B.y,z=w[0]*N.z+w[1]*B.z
+        pos.setXYZ(i,center.x+x*r,center.y+y*r,center.z+z*r)
+        // PlaneGeometry winds tangent × binormal toward the centre. The
+        // shared two-sided shader flips these on exterior-facing fragments.
+        normals.setXYZ(i,-x,-y,-z)
+      }
+      if(j===rows-3){
+        tail.position.copy(center)
+        tail.quaternion.setFromRotationMatrix(M.makeBasis(right.crossVectors(N,T0),N,T0))
+        tail.rotateZ(.43*Math.sin(3.7*t)+.37*wind)
+        tail.scale.set(1+.45*wind,1+.58*summon,.93+.13*Math.cos(t*3))
       }
       if(j>=8&&j<128&&!(j%4)){
         temp.position.copy(center).addScaledVector(N,radius*.88)
@@ -81,12 +101,6 @@ export function jadeSpine(body,head,mat){
         fins.setMatrixAt(j/4-2,temp.matrix)
       }
     }
-    fins.instanceMatrix.needsUpdate=true;pos.needsUpdate=true;g.computeVertexNormals()
-    const normals=g.attributes.normal
-    for(let i=0;i<=rows;i++){
-      const k=i*(cols+1)
-      N.fromBufferAttribute(normals,k).add(B.fromBufferAttribute(normals,k+cols)).normalize()
-      normals.setXYZ(k,N.x,N.y,N.z);normals.setXYZ(k+cols,N.x,N.y,N.z)
-    }
+    fins.instanceMatrix.needsUpdate=true;pos.needsUpdate=normals.needsUpdate=true
   }
 }

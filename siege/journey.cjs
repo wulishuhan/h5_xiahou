@@ -30,7 +30,7 @@ window.stepScene=(dt,n)=>{
     const seen=new Set()
     for(let i=0;i<800;i++){
       const [mode,x,z,wave,kills,move,hp,boss]=await page.evaluate(()=>stepScene(1/60,14))
-      if(boss===0){assert.equal(kills,44);seen.add('firstBoss')}
+      if(boss===0&&!seen.has('firstBoss')){assert.equal(kills,68);seen.add('firstBoss')}
       if(i%11===0)console.log(mode,x,z,wave,kills,move,hp)
       for(const [id,when] of Object.entries({snow:wave===1&&i===4,flank:wave===1&&kills>=8&&kills<13,hit:move==='cut'&&i>6,bridge:x>=23&&wave===2,camp:x>=48&&wave===3,gate:x>=87&&wave===4})){
         if(!when||seen.has(id))continue

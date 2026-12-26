@@ -32,16 +32,26 @@ function sample(keys,u){
   }
   return keys[keys.length-1]
 }
-export function bindMotion({scene,animations}){
+export function bindMotion({scene,animations},actor){
   const mixer=new AnimationMixer(scene)
   const clips=new Map()
-  let active=null,gait=0,breath=0,fade=0,duration=0
+  let active=null,poseKey=null,gait=0,breath=0,fade=0,duration=0
+  let yaw=null,bank=0
+  // Several moves share a source take, sometimes played in reverse. Capture
+  // the *displayed* pose, since blending clip weights cannot blend two times
+  // of the same action (notably Chop frame 32 into frame 23).
+  const bones=[]
+  scene.traverse(b=>{
+    if(b.isBone)bones.push({b,fromP:b.position.clone(),fromQ:b.quaternion.clone(),
+      rawP:b.position.clone(),rawQ:b.quaternion.clone()})
+  })
+  const spine=scene.getObjectByName('spine'),head=scene.getObjectByName('head')
   for(const clip of animations){
     const action=mixer.clipAction(clip)
     action.setLoop(LoopOnce,1)
     action.clampWhenFinished=true
     action.paused=true
-    clips.set(clip.name,{action,weight:0,from:0})
+    clips.set(clip.name,action)
   }
   // The blade is a weighted mesh. Restore its local design axes under the
   // actual Grip bone so the ribbon follows the transformed cutting edge.
@@ -51,33 +61,53 @@ export function bindMotion({scene,animations}){
   grip.add(socket)
   grip.getWorldQuaternion(socket.quaternion).invert()
   socket.scale.setScalar(1.17)
-  function setPose(key,seconds,dt,blend){
+  function setPose(key,seconds,dt,blend,pose=key){
     const to=clips.get(key)
-    if(active!==to){
-      for(const c of clips.values())c.from=c.weight
-      duration=active?blend:0
-      active=to;fade=0
-      to.action.play()
+    const changing=pose!==poseKey
+    for(const c of bones){
+      if(changing){
+        c.fromP.copy(c.b.position);c.fromQ.copy(c.b.quaternion)
+      }
+      // Mixer skips identical property writes. Undo the last overlay first
+      // to keep stationary bones from accumulating lean and transition offsets.
+      c.b.position.copy(c.rawP);c.b.quaternion.copy(c.rawQ)
     }
+    if(changing){
+      duration=active?blend:0
+      poseKey=pose;fade=0
+      if(active!==to){
+        if(active)active.stop()
+        active=to;to.paused=true;to.play()
+      }
+    }
+    to.time=seconds
+    mixer.update(0)
     fade+=dt
     const alpha=duration?easeInOut(fade/duration):1
-    for(const c of clips.values()){
-      if(c!==to&&!c.weight)continue
-      c.weight=MathUtils.lerp(c.from,c===to?1:0,alpha)
-      if(!c.weight&&c!==to){
-        c.action.stop()
-        c.action.paused=true
-      }else c.action.setEffectiveWeight(c.weight)
+    for(const c of bones){
+      c.rawP.copy(c.b.position);c.rawQ.copy(c.b.quaternion)
+      if(alpha<1){
+        c.b.position.lerpVectors(c.fromP,c.rawP,alpha)
+        c.b.quaternion.slerpQuaternions(c.fromQ,c.rawQ,alpha)
+      }
     }
-    to.action.time=seconds
-    mixer.update(0)
+    if(bank&&key.startsWith('Running_')){
+      spine.rotateZ(-bank*.145*alpha)
+      head.rotateY(bank*.13*alpha)
+      head.rotateZ(bank*.064*alpha)
+    }
   }
   function update(speed,move,dt,hit){
+    const facing=actor?.rotation.y??0
+    const turn=facing-(yaw??facing)
+    yaw=facing
+    const lean=speed&&!move&&!hit&&dt>0?MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn))/(dt*10),-1,1):0
+    bank=MathUtils.damp(bank,lean,15,dt)
     breath=(breath+dt*.76)%(32/30)
     if(hit){
       const {heavy,u}=hit
       const frame=heavy?sample([0,0,.2,5,.5,10,1,26],u):sample([0,0,.2,3,.48,7,1,20],u)
-      setPose(heavy?'Hit_B':'Hit_A',frame/30,dt,.048)
+      setPose(heavy?'Hit_B':'Hit_A',frame/30,dt,heavy?.048:.059)
       return
     }
     if(!move){
@@ -110,13 +140,17 @@ export function bindMotion({scene,animations}){
         at,contact,at+(1-at)*.13,contact+.48*(follow-contact),at+(1-at)*.34,follow,
         .74,follow+(end-follow)*.56,.92,follow+(end-follow)*.95,1,end],u):
         sample([0,start,at*.56,wind,at,contact,at+(1-at)*.37,follow,1,end],u)
-      setPose(clip,frame/30,dt,name==='back'?.064:name==='cut'?.056:.079)
+      // Finish the transition before contact even for shortened preview clips.
+      const blend=name==='back'?.083:name==='cut'?.074:name==='cleave'?.026:.079
+      setPose(clip,frame/30,dt,Math.min(blend,at*(move.duration??1)),name)
     }else setPose('Idle_A',breath,dt,.1)
   }
   function reset(){
     mixer.stopAllAction()
-    for(const c of clips.values()){c.weight=0;c.action.paused=true}
-    active=null;gait=0
+    for(const c of bones){
+      c.rawP.copy(c.b.position);c.rawQ.copy(c.b.quaternion)
+    }
+    active=poseKey=yaw=null;gait=bank=0
   }
   return {socket,update,reset}
 }

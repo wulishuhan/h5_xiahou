@@ -47,15 +47,29 @@ for(let i=0;i<36;i++){
   $('sparks').append(spark)
 }
 $('face').style.backgroundImage='url("'+portrait+'")'
-let scale,turned
+let scale,turned,nativeRatio=1,renderRatio=1,slowFrames=0,fastFrames=0
 function resize(){
   turned=innerHeight>innerWidth&&matchMedia('(pointer:coarse)').matches
   const w=turned?innerHeight:innerWidth,h=turned?innerWidth:innerHeight
   scale=Math.min(w/1280,h/720)
   $('stage').style.transform='translate(-50%,-50%) rotate('+(turned?90:0)+'deg) scale('+scale+')'
   $('expandOutside').hidden=turned||innerHeight<=innerWidth||!!document.fullscreenElement
-  renderer.setPixelRatio(clamp(scale*devicePixelRatio, .7,1.65))
+  nativeRatio=renderRatio=clamp(scale*devicePixelRatio,.7,1.65)
+  slowFrames=fastFrames=0
+  renderer.setPixelRatio(renderRatio)
   renderer.setSize(1280,720,false)
+}
+// Only the WebGL backing buffer changes. Keep HUD, pointer and camera coordinates fixed.
+function pace(ms){
+  if(ms<=0||ms>180||document.hidden)return
+  slowFrames=ms>24?slowFrames+1:Math.max(0,slowFrames-1)
+  fastFrames=ms<18?fastFrames+1:0
+  if(slowFrames<32&&fastFrames<240)return
+  const ratio=clamp(renderRatio+(slowFrames>=32?-.15:.10),Math.min(.85,nativeRatio),nativeRatio)
+  slowFrames=fastFrames=0
+  if(Math.abs(renderRatio-ratio)<.01)return
+  renderRatio=ratio
+  renderer.setPixelRatio(ratio)
 }
 function local(e){
   const x=(e.clientX-innerWidth/2)/scale,y=(e.clientY-innerHeight/2)/scale
@@ -176,7 +190,7 @@ Promise.all([bytes,fieldBytes,reaverBytes].map(b=>loader.parseAsync(b.buffer,'')
   rig.add(full.scene,lite.scene);scene.add(hero);p=hero.position
   ink=prepareArmour(T,renderer,hero)
   const closeUp=bindPortrait(full.scene)
-  motion=bindMotion(lite)
+  motion=bindMotion(lite,hero)
   const portraitSilk=regalia(full.scene,false),battleSilk=regalia(lite.scene,true)
   const weapon=full.scene.getObjectByName('regalia')
   $('turnaround').src=artwork
@@ -224,9 +238,9 @@ Promise.all([bytes,fieldBytes,reaverBytes].map(b=>loader.parseAsync(b.buffer,'')
       showArt(location.hash==='#seven',true)
     }
     if(!$('campaign').hidden&&location.hash!=='#campaign')routes.close()
-    if(!$('lordBook').hidden&&location.hash!=='#lords')closeBook()
+    if(!$('lordBook').hidden&&!['#lords','#east','#raid'].includes(location.hash))closeBook()
     if(location.hash==='#campaign')routes.open()
-    if(location.hash==='#lords'||location.hash==='#east')showBook()
+    if(['#lords','#east','#raid'].includes(location.hash))showBook()
   }
   openPreview()
   window.addEventListener('hashchange',openPreview)
@@ -250,15 +264,17 @@ $('quit').onclick=()=>{
 function showBook(){
   if(mode!=='intro'&&mode!=='end')return
   $('lordBook').hidden=false
-  if(location.hash==='#east')$('eastTab').click()
+  if(location.hash==='#east'||location.hash==='#raid')$('eastTab').click()
+  $('retinue').setAttribute('aria-pressed',String(location.hash==='#raid'))
   $('menu').hidden=true
 }
 function closeBook(){
   $('lordBook').hidden=true
   $('menu').hidden=false
-  if(location.hash==='#lords'||location.hash==='#east')history.replaceState(null,'',location.pathname+location.search)
+  if(['#lords','#east','#raid'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search)
 }
 $('lordsOpen').onclick=showBook
+$('retinue').onclick=()=>{const b=$('retinue');b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'))}
 lordBook($,id=>{
   closeBook()
   launchDuel=id
@@ -414,6 +430,11 @@ function deploy(here,count,second){
         f.pos.set(p.x+5.7+(i%2)*1.6,0,p.z+(i-(count-1)/2)*(bridge?1.8:1.65))
       }else f.pos.set(p.x+Math.sin(angle)*6,0,p.z-Math.cos(angle)*5)
     }
+    if(i>=count-4){
+      const rank=i-count+4,side=rank%2?1:-1
+      f.pos.set(p.x+side*(rank<2?8.25:6.75),0,p.z+(rank<2?-1:1)*(bridge?3.5:6.1))
+      f.wait=.8+rank*.16
+    }
     if(f.pos.distanceTo(p)<3.15)f.pos.x+=f.pos.x<p.x?-3.7:3.7
     bound(f.pos)
     fx.pulse(f.pos,1.2,0x7affdd)
@@ -449,7 +470,7 @@ function placeEnemy(type,id=-1){
       f={type,obj,warn,zone,bar,fill,pos:obj.position,normalScale:obj.scale.clone(),recoil:V()}
     }
     const max=boss?Math.round(lords[id].hp*(challenge>=0?1.34:wave>=5?1.18:1)):fast?58:wave===1?77:93
-    Object.assign(f,{hint:false,boss,max,hp:max,speed:boss?lords[id].speed:fast?4.64:2.67,reach:boss?3.6:1.92,wind:0,wait:.4,hit:0,stun:0,air:0})
+    Object.assign(f,{hint:false,boss,escort:false,max,hp:max,speed:boss?lords[id].speed:fast?4.64:2.67,reach:boss?3.6:1.92,wind:0,wait:.4,hit:0,stun:0,air:0})
 
     if(sentry)Object.assign(f,{reach:4.1,speed:2.3,thrust:0})
     if(type==='reaver'){
@@ -459,6 +480,31 @@ function placeEnemy(type,id=-1){
     f.recoil.set(0,0,0)
     f.warn.visible=f.zone.visible=false;world.add(f.obj);foes.push(f)
     return f
+}
+function reinforce(lord){
+  const s=lord.duel
+  if(s.solo||s.phase==='intro'||lord.hp<=0||s.ranks>=2)return
+  if(s.ranks===1&&lord.hp>lord.max*.60)return
+  const count=battles[wave-1].guards
+  const flank=s.ranks++===1
+  // Enter in two staggered files. Choose the opposite side at map boundaries.
+  for(let i=0;i<count;i++){
+    const side=i%2?1:-1,rank=Math.floor(i/2)
+    const type=i===0&&flank&&s.id>=2?'sentinel':i%3===1?'runner':'grunt'
+    const f=placeEnemy(type)
+    f.escort=true
+    f.hp=f.max=type==='sentinel'?79:type==='runner'?42:56
+    const dx=side*(6.7+rank*.94),dz=(flank?-1:1)*(rank*3.2-2.8)
+    f.pos.set(p.x+dx,0,p.z+dz);bound(f.pos)
+    if(f.pos.distanceToSquared(p)<20){
+      f.pos.set(p.x-dx,0,p.z-dz);bound(f.pos)
+    }
+    f.wait=1.1+.19*i;f.stun=.16+.055*i
+    f.obj.rotation.y=Math.atan2(p.x-f.pos.x,p.z-f.pos.z)
+    fx.pulse(f.pos,1.05,0xff9c43,.09,.48)
+    fx.dust(f.pos,5,forward)
+  }
+  announce(flank?'援军截后　·　'+count+' 人':'亲卫合围　·　'+count+' 人',1.1)
 }
 function spawnLord(id){
   counter=threat=null
@@ -474,7 +520,8 @@ function spawnLord(id){
   limit(f.pos,p.x)
   if(challenge<0)hp=Math.min(store.hp,hp+10)
   f.obj.rotation.y=Math.atan2(p.x-f.pos.x,p.z-f.pos.z)
-  beginLord(f,id,world,challenge>=0,fx,tone)
+  beginLord(f,id,world,challenge>=0&&$('retinue').getAttribute('aria-pressed')!=='true',fx,tone)
+  f.duel.ranks=0
   f.duel.place=here.title
 
   announce('',0)
@@ -644,7 +691,12 @@ function hurt(f,dmg,hard=false,launch=false){
     if(move)move.scored=true
   }
   fx.tag(f.pos,String(dmg),hard?'#ffe274':'#fff4dc',hard)
-  freeze=Math.max(freeze,f.boss&&f.hp<=0?.14:finisher?.082:impact?.061:swing==='back'?.044:.03)
+  // One brief hit stop per swing, even when a blade travels through a crowd.
+  if(f.boss&&f.hp<=0)freeze=.12
+  else if(move&&!move.stopped){
+    move.stopped=true
+    freeze=Math.max(freeze,finisher?.052:impact?.032:.014)
+  }
   if(f.hp<=0){
     const loot=challenge>=0?0:f.boss?[46,68,100,116,138,180][f.duel.id]:f.type==='runner'?14:12
     if(loot){earned+=loot;store.earn(loot)}
@@ -863,7 +915,7 @@ function updateHUD(){
   $('timing').textContent=move?.name==='hold'?'蓄力 · 按住不放':link>0?'点按追击！':''
   const boss=foes.find(f=>f.boss)
   updateLordHud($,boss)
-  if(challenge>=0)$('kills').textContent='将魂录　·　单挑'
+  if(challenge>=0)$('kills').textContent=$('retinue').getAttribute('aria-pressed')==='true'?'将魂录　·　围攻':'将魂录　·　单挑'
 }
 function aftermath(dt){
   for(let i=corpses.length-1;i>=0;i--){
@@ -914,13 +966,13 @@ function skipArrival(){
   f.duel.left=0
   return true
 }
-function tick(dt){
+function tick(dt,paintHud=true){
   shake=Math.max(0,shake-dt*1.13)
   zoomKick*=Math.exp(-dt*9)
   if(freeze>0){
     const held=Math.min(dt,freeze)
     freeze-=held
-    dt-=held*.74
+    dt-=held*.57
   }
   bossFx.tick(dt)
   if(counter){
@@ -949,9 +1001,10 @@ function tick(dt){
   if(foes[0]?.duel?.phase==='intro'){
     lordStep(foes[0],p,time,dt,bossApi)
     pose(0,null,true,dt)
-    updateHUD()
+    if(paintHud)updateHUD()
     return
   }
+  if(foes[0]?.boss)reinforce(foes[0])
   const climate=battles[wave-1]?.hazard
   if(climate&&challenge<0&&foes.length)danger.tick(dt,p,climate)
   if(target?.hp<=0)target=null
@@ -999,6 +1052,8 @@ function tick(dt){
   hero.rotation.y+=clamp(arc,-dt*turnRate,dt*turnRate)
   const hit=flinch>0&&!move?{heavy:heavyHit,u:1-flinch/(heavyHit?.49:.36)}:null
   pose(speed,move,true,dt,hit)
+  let openings=foes[0]?.boss?2:4
+  for(const f of foes)if(!f.boss&&f.wind>0)openings--
   for(const f of foes.slice()){
     if(f.hp<=0){
       f.bar.visible=f.warn.visible=f.zone.visible=false
@@ -1057,17 +1112,20 @@ function tick(dt){
           fx.pulse(f.pos,f.reach,0xff4226,.35)
           fx.slash(f.pos,f.obj.rotation.y,f.reach,0xff3314,.19,.22)
         }
-        if(inStrike(f,p))takeHit(f,axe&&f.chop?15:10)
+        if(inStrike(f,p))takeHit(f,f.escort?6:axe&&f.chop?15:10)
         f.wait=sentry?1.28:axe?.99:.79
       }
     }else if(f.stun<=0){
       f.obj.rotation.y=Math.atan2(delta.x,delta.z)
       if(dist>f.reach*.73){
         walking=true;push(f.pos,delta.normalize(),dt*f.speed)
-      }else if(f.wait<=0)f.wind=duration
+      }else if(f.wait<=0&&openings>0){f.wind=duration;openings--}
       for(const other of foes)if(other!==f){
-        const sep=f.pos.clone().sub(other.pos)
-        if(sep.length()<(f.boss||other.boss?1.65:1.12))push(f.pos,sep.normalize(),dt*2.3)
+        const dx=f.pos.x-other.pos.x,dz=f.pos.z-other.pos.z,d2=dx*dx+dz*dz
+        if(d2>0&&d2<(other.boss?1.65**2:1.12**2)){
+          const x=f.pos.x,step=dt*2.3/Math.sqrt(d2)
+          f.pos.x+=dx*step;f.pos.z+=dz*step;limit(f.pos,x)
+        }
       }
       bound(f.pos)
     }
@@ -1120,7 +1178,7 @@ function tick(dt){
       announce('破阵 · 气血恢复',1.05)
     }else {if(hp>0){routes.win(wave-1);tale.show(wave-1,4.3)}finish=4.35}
   }
-  updateHUD()
+  if(paintHud)updateHUD()
   if(!hp||(finish>0&&(finish-=dt)<=0)){
     if(challenge>=0)menu(hp?'破将':'惜败',lords[challenge].name+' · '+best+' 连击','再战','end')
     else {
@@ -1319,15 +1377,17 @@ function display(dt){
 }
 let last=0
 function frame(ms){
+  if(mode==='play')pace(ms-last)
+  else if(renderRatio!==nativeRatio){renderRatio=nativeRatio;renderer.setPixelRatio(nativeRatio)}
   const dt=Math.min(.05,(ms-last)/1000);last=ms
   if(mode!=='intro'&&mode!=='pause'&&$('folio').hidden){
-    const simDt=mode==='play'&&counter?dt*.42:dt
+    const simDt=mode==='play'&&counter?dt*.58:dt
     if(mode==='play'){
       // Keep the through-cut and its ribbon in sync on slower displays.
       const steps=Math.ceil(dt*60-.00001)||1
       for(let i=0;i<steps&&mode==='play';i++){
         time+=simDt/steps
-        tick(simDt/steps)
+        tick(simDt/steps,i===steps-1)
       }
     }else time+=simDt
     const playing=mode==='play'
@@ -1348,8 +1408,9 @@ function frame(ms){
       const diving=duel?.duel.move==='skyfall'&&(duel.duel.casting||duel.duel.action)
       if(giant)look.y+=high?1.47:.58
       focus.lerp(look,1-Math.exp(-dt*(p.distanceTo(focus)>4.1?14:9)))
-      const framing=duel?clamp(1.14+.032*(duel.pos.distanceTo(p)-3),1.14,1.38)+(diving?.26:high?.12:giant?.06:0):routeActive?1.56:1.4+Math.min(foes.length,10)*.015
-      combatZoom+=((counter?(high?1.05:.88):framing)-combatZoom)*(1-Math.exp(-dt*6))
+      const crowd=duel?Math.min(.20,(foes.length-1)*.045):0
+      const framing=duel?clamp(1.14+.032*(duel.pos.distanceTo(p)-3),1.14,1.38)+(diving?.26:high?.12:giant?.06:0)+crowd:routeActive?1.56:1.4+Math.min(foes.length,10)*.015
+      combatZoom+=((counter?framing*.91:framing)-combatZoom)*(1-Math.exp(-dt*6))
       const z=combatZoom-zoomKick*.29
       if(duel){
         const offset=duel.pos.clone().sub(p).multiplyScalar(giant?.55:.34).clampLength(0,3.3)

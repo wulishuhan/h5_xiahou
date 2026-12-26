@@ -66,7 +66,7 @@ try{
     assert.equal(got[0],stage)
     await p.evaluate(()=>jump(8))
  }
- const run=await p.evaluate(()=>campaignTest());console.log(run);assert.equal(run[2],10);assert.equal(run[3],222);assert.ok(run[1]>0)
+ const run=await p.evaluate(()=>campaignTest());console.log(run);assert.equal(run[2],10);assert.equal(run[3],398);assert.ok(run[1]>0)
  assert.deepEqual(errors,[])
 }finally{await b.close()}
 })()

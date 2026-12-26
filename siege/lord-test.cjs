@@ -25,12 +25,21 @@ window.fieldScene=(n)=>{
  return [kills,souls.choosing]
 }
 window.fightThrough=()=>{
+ const ranks=new Set()
  for(let i=0;i<30000&&mode==='play';i++){
    if(foes.length===1)target=foes[0]
    if(available()&&energy>=100&&foes.some(f=>f.pos.distanceTo(p)<4))burst()
-   time+=1/60;tick(1/60)
+   time+=1/60;tick(1/60,i%6===0)
+   if(i%10===0)fx.paint(1/6,true,time,p,0,0,null)
+   const s=foes[0]?.duel
+   if(s&&s.ranks)ranks.add(s.id+'-'+s.ranks)
  }
- return [mode,wave,kills,hp]
+ return [mode,wave,kills,hp,[...ranks]]
+}
+window.escortScene=()=>{
+ skipArrival()
+ for(let i=0;i<23;i++)frame(last+1000/24)
+ return [foes.length,foes[0].duel.ranks]
 }
 window.runUntil=(phase,attack,rage=false)=>{
  let f=foes[0]
@@ -66,7 +75,7 @@ try{
  try{
    fs.copyFileSync('index.html',dir+'/index.html')
    fs.writeFileSync(dir+'/play.js',code)
-   await p.goto(require('url').pathToFileURL(dir+'/index.html').href)
+   await p.goto(require('url').pathToFileURL(dir+'/index.html').href+(process.argv.includes('--raid')?'#raid':''))
  }finally{
    fs.unlinkSync(dir+'/index.html');fs.unlinkSync(dir+'/play.js');fs.rmdirSync(dir)
  }
@@ -74,12 +83,27 @@ try{
  const shot=name=>p.screenshot({path:name+'.jpg',quality:95})
  await shot('menu')
  const opening=process.argv.includes('--opening')
+ const raid=process.argv.includes('--raid')
+ if(raid){
+   for(const [id,n] of [[5,7],[0,5]]){
+     if(!id){
+       await p.click('#lordsOpen');await p.click('#westTab')
+       assert.equal(await p.getAttribute('#retinue','aria-pressed'),'false')
+       await p.click('#retinue')
+     }else await shot('raid-menu')
+     assert.equal(await p.getAttribute('#retinue','aria-pressed'),'true')
+     await p.click('.lordCard:nth-child('+(id+1)+')')
+     assert.deepEqual(await p.evaluate(()=>escortScene()),[n,1])
+     await shot('raid-'+id)
+     await p.click('#pause');await p.click('#quit')
+   }
+ }
  if(opening){
    await p.click('#start')
    await p.evaluate(()=>fieldScene(47))
    await shot('snow-hud')
    const offer=await p.evaluate(()=>fieldScene(1800))
-   console.log(offer);assert.deepEqual(offer,[7,true])
+   console.log(offer);assert.deepEqual(offer,[11,true])
    await p.evaluate(()=>settleCards())
    await shot('snow-souls')
    await p.keyboard.press('Digit1')
@@ -92,6 +116,7 @@ try{
  }
  const lists=[['rush','rime','glacier','frost'],['fire','nova'],['slash','mountain','cross','soul','crush'],['pincer','breach'],['feathers','sunfall'],['storm','skyfall','breath','tail','coil']]
  for(const [id,list] of lists.entries()){
+   if(raid)continue
    if(opening&&id!==0)continue
    if(process.argv.includes('--east')&&id<3)continue
    if(process.argv.includes('--giants')&&![2,3,5].includes(id))continue
@@ -142,10 +167,11 @@ try{
    assert.deepEqual(await p.evaluate(()=>reviveLord()),['play',1,id,false])
    await p.click('#pause');await p.click('#quit')
  }
- if(opening){
+ if(opening||raid){
    await p.click('#start')
    const result=await p.evaluate(()=>fightThrough())
-   console.log(result);assert.deepEqual(result.slice(0,3),['end',10,222]);assert.ok(result[3]>0)
+   console.log(result);assert.deepEqual(result.slice(0,3),['end',10,398]);assert.ok(result[3]>0)
+   assert.equal(result[4].length,12)
  }
  assert.deepEqual(errors,[])
 }finally{await b.close()}

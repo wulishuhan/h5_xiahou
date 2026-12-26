@@ -11,10 +11,15 @@ export const battles=[
   [205,-2,'焚灯寺',7,4,'金羽梵焰',[[215,5,8,'灯楼'],[218,-6,7,'正殿']]],
   [232,-3,'葬剑陵',7,-1,'雷池伏兵',[[239,7,8,'碑林'],[249,-6,8,'剑冢']]],
   [265,-4,'无明殿',7,5,'苍龙镇殿',[[272,8,8,'祭坛'],[282,-5,9,'殿前']]]
-].map(([x,z,title,first,boss,tip,posts],i)=>({
-  x,z,title,first,boss,tip,posts,units:first+posts.reduce((n,a)=>n+a[2],0)+Number(boss>=0),
-  number:'壹贰叁肆伍陆柒捌玖拾'[i],hazard:i>=8?'thunder':i>=6?'fire':null
-}))
+].map(([x,z,title,first,boss,tip,posts],i)=>{
+  const extra=4
+  first+=extra
+  posts=posts.map(([x,z,n,name])=>[x,z,n+extra,name])
+  const guards=boss<0?0:[4,4,5,5,6,6][boss]
+  const units=first+posts.reduce((n,a)=>n+a[2],0)+Number(boss>=0)+guards*2
+  return {x,z,title,first,boss,tip,posts,guards,units,
+    number:'壹贰叁肆伍陆柒捌玖拾'[i],hazard:i>=8?'thunder':i>=6?'fire':null}
+})
 const narrow=sections.filter(s=>s[2]<6),reverse=[...narrow].reverse()
 export const east=sections.at(-1)[1]
 export function limit(v,prevX){

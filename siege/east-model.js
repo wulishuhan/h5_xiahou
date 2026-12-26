@@ -16,7 +16,7 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
     ball(g,metal,x,y,z,r*1.4,r*1.4,r)
     ball(g,light,x,y,z+r*.65,r,r,r*.68,true)
   }
-  const legs=[],arms=[],tips=[],wings=[];let spine,pearl
+  const legs=[],arms=[],tips=[],wings=[];let spine,pearl,tail
   const crab=id===3,bird=id===4
   if(crab){
     head.position.set(0,.32,.41)
@@ -88,14 +88,40 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
     }
   }else{
     head.position.set(0,1.67,.63)
-    spine=jadeSpine(body,head,mat)
+    tail=joint(body,0,0,0)
+    spine=jadeSpine(body,head,mat,tail)
+    // Split jade eclipse behind the neck. The open sectors frame the head
+    // without filling in the space the player sees through during a dive.
+    for(const s of [-1,1]){
+      const crest=joint(body,s*.29,1.64,-.72)
+      wings.push(crest)
+      const bow=(a,r,z)=>[s*r*cos(a),r*sin(a),z]
+      const rib=(r,z,start,end)=>Array.from({length:10},(_,i)=>bow(start+(end-start)*i/9,r,z))
+      horn(crest,0x125963,rib(1.67,0,-.66,1.31),[0,.092,.13,.14,.055,0])
+      horn(crest,0xf8c66b,rib(1.75,.034,-.7,1.33),[0,.042,.045,.034,0])
+      horn(crest,light,rib(1.57,.061,-.51,1.17),[0,.022,.024,.012,0],true)
+      for(let j=0;j<6;j++){
+        const a=-.42+j*.25,reach=1.99+.64*sin((j+1)*pi/7)
+        const blade=[bow(a,1.68,-.04),bow(a+.024,1.91,-.18),bow(a+.14,reach,-.51),bow(a+.27,reach+.15,-.89)]
+        horn(crest,j%2?0x266f71:0x103c4c,blade,[.057,.156,.074,0],false,.64)
+        horn(crest,0xfed790,blade.map(([x,y,z],k)=>[x,y+.09*(1-k/3),z+.083*(1-k/3)]),[.034,.045,.026,0])
+        horn(crest,light,[bow(a+.08,1.84,.004),bow(a+.14,2.04,-.21),bow(a+.29,reach+.36,-.78)],[.012,.023,0],true)
+      }
+      jewel(crest,s*1.65,.25,.11,.133)
+      for(let j=0;j<3;j++){
+        const span=1-j*.21
+        const path=[[0,0,0],[s*.19,span*.25,.2],[s*.41,span*.51,.64],[s*.49,span*.4,1.29-j*.19],[s*.63,span*.47,1.85-.29*j]]
+        horn(tail,j===1?0x177878:0xe7b46d,path,[.075,.135,.111,.055,0],false,.68)
+        horn(tail,light,path.map(([x,y,z])=>[x,y+.08,z]),[.014,.03,.018,.011,0],true)
+      }
+    }
     pearl=joint(head,0,-.75,.87)
     jewel(pearl,0,0,0,.13)
     arc(pearl,metal,0,0,.074,.214,.018)
     horn(head,metal,[[0,.58,.62],[0,1.08,.28],[0,1.52,-.14]],[.15,.09,0])
     jewel(head,0,.78,.526,.083)
     for(const s of [-1,1]){
-      const crown=[[s*.46,.39,0],[s*.96,.95,-.3],[s*.88,1.36,-.61],[s*1.34,1.72,-.98]]
+      const crown=[[s*.46,.39,0],[s*.96,.95,-.3],[s*.88,1.36,-.61],[s*1.41,1.93,-1.19]]
       horn(head,metal,crown,[.19,.146,.094,0])
       horn(head,light,crown.map(([x,y,z],i)=>[x,y,z+[.18,.139,.095,0][i]]),[.032,.03,.018,0],true)
       horn(head,metal,[[s*.94,.91,-.3],[s*1.34,1.14,-.51],[s*1.52,1.47,-.68]],[.122,.083,0])
@@ -193,6 +219,17 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
       body.rotation.x+=-.26*ascent+.24*landing
       if(sweep&&state.action)body.rotation.y=2*pi*smooth(a,0,1)
       spine(t,state,charge,ease,ascent,landing,summon,exhale)
+      const open=.17*intro+.21*charge+.31*summon+.15*rage
+      wings.forEach((crest,i)=>{
+        const s=i?1:-1
+        crest.position.set(s*(.28+open*.72),head.position.y-.08,-.81-.41*ascent)
+        crest.rotation.set(-.42+.08*sin(1.7*t)+.33*landing,
+          s*(.47+.13*sin(1.9*t)-.73*open+.6*ascent),
+          s*(.08*sin(t*2.1)+open*.63-.36*landing))
+        crest.scale.setScalar(.89+.23*open-.33*landing)
+      })
+      halo.rotation.z=0
+      head.rotation.z+=.13*sin(2.3*t+.6)-.21*intro-.19*ascent
       head.rotation.y+=.19*sin(t*1.7)*(1-power)+.14*summon*sin(8*t)
       head.rotation.x+=-.32*(breath?charge:0)+.44*exhale-.25*summon+.35*landing
       pearl.scale.setScalar(1+.08*sin(4*t)+.63*charge+.33*summon)
