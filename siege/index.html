@@ -203,6 +203,7 @@ dt{color:var(--gold)}dd{margin:0}
 #chart{position:absolute;top:100px;left:72px;width:1136px;height:510px;cursor:crosshair;border-block:1px solid #b9975b75}
 #atlas footer{position:absolute;left:76px;right:76px;bottom:50px;font-size:19px;color:#f6e8ca}
 #atlas footer span{float:right;color:#ccb88e}
+#sealRow{position:absolute;top:38px;left:325px;display:flex;gap:24px;font-size:18px}
 </style>
 <style id="night">
 /* Ink, ash and cinnabar */
@@ -533,9 +534,9 @@ body,#stage{background:#080707}
   </div>
   <canvas width="246" height="78" id="map"></canvas><button id="atlasKey">舆图 · M</button>
   <section id="atlas" class="layer" hidden>
-    <h2>行军舆图</h2><small id="found"></small><button id="fold">返回</button>
+    <h2>行军舆图</h2><div id="sealRow"></div><small id="found"></small><button id="fold">返回</button>
     <canvas id="chart" width="2272" height="1020"></canvas>
-    <footer><span>点选道路前往　·　手动移动可中断</span><b style="color:#72ffe1">◆</b> 朔狼　　 <b style="color:#ff7054">●</b> 敌军　　 <b style="color:#ffb158">⚑</b> 据点　　 <b style="color:#ffde86">◇</b> 秘藏线索</footer>
+    <footer><span id="routeHint"></span><b style="color:#72ffe1">◆</b> 朔狼　　 <b style="color:#ff7054">●</b> 敌军　　 <b style="color:#ffb158">⚑</b> 据点　　 <b style="color:#ffde86">◇</b> 秘藏线索</footer>
   </section>
   <button class="bevel" id="march" hidden></button><div id="kills"></div><div id="wave"></div><div id="combo"></div><div id="notice" role="status"></div>
   <div id="bossbar" hidden><i></i><div class="bossTitle"><span id="bossName"></span><span id="bossPhase"></span></div>

@@ -13,7 +13,7 @@ import {warTale} from './chronicle'
 import {regalia} from './regalia'
 import {campaign,weather} from './campaign'
 import {east,battles,branches,limit,pathTo,routeDisplay} from './route'
-import {reliquary,drawChart} from './exploration'
+import {reliquary,drawChart,guideLights,seals,sealOf} from './exploration'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import bytes from './models/shuolang-q.glb'
@@ -40,6 +40,7 @@ const world=new T.Group()
 scene.add(world)
 const ambience=arena(T,world),ray=new T.Raycaster(),ground=new T.Plane(V(0,1))
 const chest=reliquary(world),discovered=new Set(),ambushed=new Set()
+const lights=guideLights(world),ranks=seals.map(()=>0)
 let offroad=null,waypointGoal=null
 const fx=effects(scene,camera,$('fx'))
 const bossFx=lordEffects(world)
@@ -175,6 +176,7 @@ function cameraPunch(dir,strength){
   zoomKick=strength;shake=strength
 }
 function clearField(){
+  ranks.fill(0)
   offroad=waypointGoal=null;discovered.clear();ambushed.clear();$('atlas').hidden=true
   guide.reset()
   souls.clear()
@@ -311,10 +313,16 @@ function atlas(){
   keys={};buffered=press=lastTap=null
   if(move?.name==='hold')move=null
   $('found').textContent='已取秘藏　'+discovered.size+' / '+branches.length
+  $('sealRow').replaceChildren(...seals.map((item,i)=>{
+    const label=document.createElement('span')
+    label.style.color=item.color
+    label.textContent=item.name+' '+ranks[i]+' · '+['重击 +'+8*ranks[i]+'%','回气 +'+3*ranks[i]+'/秒','回怒 +'+2*ranks[i]+'/敌'][i]
+    return label
+  }))
   drawChart($('chart'),p,foes,posts,discovered,objective,v=>{
     $('atlas').hidden=true
     waypointGoal=goal=v;target=null;routeActive=true;settle=-3
-  })
+  },waypointGoal||goal||objective)
 }
 $('map').onclick=$('fold').onclick=$('atlasKey').onclick=atlas
 $('guide').onclick=()=>{$('help').hidden=false}
@@ -437,15 +445,15 @@ function engagePost(post){
   announce(post.title+' · '+post.count+' 名伏兵',1.25)
   deploy(post.pos,post.count,true)
 }
-function deploy(here,count,second){
+function deploy(here,count,second,formation){
   const phase=wave*.43+(second?Math.atan2(here.x-p.x,p.z-here.z):0)
   for(let i=0;i<count;i++){
     const sentry=i===0&&([3,5,7,9].includes(wave)||second&&wave===1&&posts.length===1)
     const axeman=i===2&&([4,6,8,10].includes(wave)||second&&wave===2)
-    const f=placeEnemy(axeman?'reaver':sentry?'sentinel':(wave>1||second)&&i%2?'runner':'grunt')
+    const f=placeEnemy(formation?.line[i]??(axeman?'reaver':sentry?'sentinel':(wave>1||second)&&i%2?'runner':'grunt'))
     surround(f,p,foes,i,count,phase,(second?5.3:5.85)+(i*7%5)*.52)
     f.wait=.74+(i%4)*.17
-    fx.pulse(f.pos,1.2,0x7affdd)
+    fx.pulse(f.pos,1.2,formation?.color??0x7affdd)
   }
   guide.contact(foes)
 }
@@ -673,6 +681,7 @@ function follow(){
 }
 function hurt(f,dmg,hard=false,launch=false){
   if(f.hp<=0)return
+  if(hard&&ranks[0])dmg=Math.round(dmg*(1+.08*ranks[0]))
   if(f.boss&&f.duel.exposed)dmg=Math.round(dmg*1.35)
   f.hp-=dmg;f.hit=.19;chain=1.94;combo++;best=Math.max(best,combo)
   const dir=f.pos.clone().sub(p).normalize()
@@ -711,6 +720,7 @@ function hurt(f,dmg,hard=false,launch=false){
     freeze=Math.max(freeze,finisher?.052:impact?.032:.014)
   }
   if(f.hp<=0){
+    energy=Math.min(100,energy+2*ranks[2])
     const loot=challenge>=0?0:f.boss?[46,68,100,116,138,180][f.duel.id]:f.type==='runner'?14:12
     if(loot){earned+=loot;store.earn(loot)}
     kills++;f.fallen=0;f.spinDir=Math.random()>.5?1:-1
@@ -999,21 +1009,24 @@ function explore(){
   offroad=branches.find(b=>b.rects.some(([l,r,n,s])=>p.x>=l&&p.x<=r&&p.z>=n&&p.z<=s))
   if(!offroad||discovered.has(offroad)||foes.some(f=>f.boss))return
   const [x,z]=offroad.secret,d=Math.hypot(p.x-x,p.z-z)
+  const seal=sealOf(offroad)
   if(d<7&&!ambushed.has(offroad)){
     ambushed.add(offroad);settle=-3
     const nearby=foes.filter(f=>f.pos.distanceTo(p)<11).length
     const count=Math.min(6,10-nearby,18-foes.length)
-    if(count>0)deploy(p,count,true)
-    announce(offroad.title+' · 伏兵守宝')
+    if(count>0)deploy(p,count,true,seal)
+    announce(offroad.title+' · '+seal.guard)
   }
   if(d>6.5||foes.length||hp<=0)return
   discovered.add(offroad)
+  ranks[seals.indexOf(seal)]++
   const coins=60+wave*5
   earned+=coins;store.earn(coins)
   hp=Math.min(store.hp,hp+30);energy=Math.min(100,energy+45)
   const at=V(x,1,z)
-  fx.sparks(at,'#ffdf83',32);fx.pulse(at,3,0xffd581);tone(587,.5,1174,.13,'triangle')
-  announce('秘藏 · 铜钱 +'+coins+'　气血与怒气恢复',2.2)
+  fx.sparks(at,seal.color,32);fx.pulse(at,3,seal.color);tone(587,.5,1174,.13,'triangle')
+  fx.tag(at,seal.name+'印',seal.color,true)
+  announce(seal.name+'印 · '+seal.effect+'　铜钱 +'+coins,2.6)
 }
 function tick(dt,paintHud=true){
   guide.tick(dt)
@@ -1071,11 +1084,16 @@ function tick(dt,paintHud=true){
   if(press&&!press.used&&(press.age+=dt)>=.18){
     press.used=true;charge()
   }
-  if(!['roll','drive'].includes(move?.name))stamina=Math.min(100,stamina+dt*(store.gear[1]===1?20:14))
+  if(!['roll','drive'].includes(move?.name))stamina=Math.min(100,stamina+dt*((store.gear[1]===1?20:14)+3*ranks[1]))
   let dir=stick()
   const manual=dir.lengthSq()>0
   if(dir.lengthSq()){waypointGoal=goal=target=null;routeActive=false;settle=-3}
-  if(waypointGoal&&p.distanceTo(waypointGoal)<1)waypointGoal=null
+  // A strike can carry the hero away from an unopened chest after reaching it.
+  // Keep map navigation armed through the ambush until the seal is collected.
+  if(waypointGoal&&p.distanceTo(waypointGoal)<1){
+    const cache=branches.find(({secret:[x,z]})=>x===waypointGoal.x&&z===waypointGoal.z)
+    if(!cache||discovered.has(cache)||foes[0]?.boss)waypointGoal=null
+  }
   if(waypointGoal&&!foes.length&&!goal&&!souls.choosing&&!move){
     goal=waypointGoal;routeActive=true;settle=-3
   }
@@ -1464,6 +1482,7 @@ function frame(ms){
       ambience(time,p,foes)
       standards.forEach((paint,i)=>paint(posts[i]))
       chest(p,time,discovered)
+      lights(p,routeActive&&goal,time)
       const lead=routeActive&&goal?pathTo(p,goal).clone().sub(p).clampLength(0,1.86):V()
       const look=V(clamp(p.x+lead.x,-14,east-4),.27,p.z-1.14+lead.z)
       const duel=foes.find(f=>f.boss)

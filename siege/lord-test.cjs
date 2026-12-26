@@ -33,8 +33,9 @@ window.walkTrail=(n)=>{
    if(i%5===0)fx.paint(1/12,true,time,p,0,0,null)
  }
  for(let i=0;i<9;i++)frame(last+1000/30)
- return [mode,Math.round(p.x),Math.round(p.z),foes.length,kills,hp,discovered.size,offroad?.title]
+ return [mode,Math.round(p.x),Math.round(p.z),foes.length,kills,hp,discovered.size,offroad?.title,[...ranks]]
 }
+window.campTrial=()=>{checkpoint=2;$('start').click();return [...ranks]}
 window.fightThrough=()=>{
  const ranks=new Set()
  for(let i=0;i<30000&&mode==='play';i++){
@@ -101,15 +102,33 @@ try{
    for(const [x,z,name] of [[0,-36,'north'],[9,34,'south']]){
      await p.keyboard.press('KeyM')
      await p.waitForSelector('#chart',{timeout:6000})
+     const position={x:568+(x-81)*5.15,y:255+z*5.15}
+     await p.locator('#chart').hover({position})
+     assert.match(await p.textContent('#routeHint'),name==='north'?/长戟阵/:/双刃队/)
      await shot('chart-'+name)
-     await p.locator('#chart').click({position:{x:568+(x-81)*5.15,y:255+z*5.15}})
-     const state=await p.evaluate(n=>walkTrail(n),name==='north'?372:640)
+     await p.locator('#chart').click({position})
+     if(name==='north'){
+       await p.evaluate(()=>walkTrail(95))
+       await shot('guiding-light')
+     }
+     const state=await p.evaluate(n=>walkTrail(n),name==='north'?259:640)
      console.log(state);await shot('trail-'+name)
      assert.equal(state[0],'play')
      const after=await p.evaluate(()=>walkTrail(780))
      console.log(after);await shot('treasure-'+name)
      assert.equal(after[6],name==='north'?1:2)
+     assert.deepEqual(after[8],name==='north'?[1,0,0]:[1,1,0])
    }
+   await p.click('#pause');await p.click('#quit')
+   assert.deepEqual(await p.evaluate(()=>campTrial()),[0,0,0])
+   await p.keyboard.press('KeyM')
+   const position={x:568+(62-81)*5.15,y:255-38*5.15-31}
+   await p.locator('#chart').hover({position})
+   assert.match(await p.textContent('#routeHint'),/裂山卫/)
+   await p.locator('#chart').click({position})
+   const camp=await p.evaluate(()=>walkTrail(1700))
+   console.log(camp);await shot('treasure-fire')
+   assert.deepEqual(camp[8],[0,0,1])
    assert.deepEqual(errors,[]);return
  }
  if(process.argv.includes('--cast')){
