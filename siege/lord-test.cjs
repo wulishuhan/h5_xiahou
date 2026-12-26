@@ -6,9 +6,12 @@ window.runUntil=(phase,attack,rage=false)=>{
  if(rage)f.hp=.46*f.max
  hp=100;immune=0
  for(let i=0;i<1000&&mode==='play';i++){
+   // Keep the requested phase stable despite auto-attacks after a dive.
+   if(!rage)f.hp=f.max
    time+=1/60;tick(1/60)
    if(i%10===0)fx.paint(1/6,true,time,p,0,0,null)
-   if(f.duel.phase===phase&&f.duel.move===attack&&f.duel.progress>.48&&f.duel.enraged===rage)break
+   const progress=phase==='action'?({mountain:.18,skyfall:.74,storm:.31,breach:.76}[attack]??.48):attack==='mountain'?.77:.48
+   if(f.duel.phase===phase&&f.duel.move===attack&&f.duel.progress>progress&&f.duel.enraged===rage)break
  }
  frame(last+1000/60)
  return [f.duel.phase,f.duel.move,f.duel.enraged,f.stamps.filter(m=>m.visible).length,hp]
@@ -33,9 +36,10 @@ try{
  await p.waitForFunction(()=>window.ready)
  const shot=name=>p.screenshot({path:name+'.jpg',quality:95})
  await shot('menu')
- const lists=[['rush','frost'],['fire','nova'],['cross','crush','soul'],['pincer','breach'],['feathers','sunfall'],['breath','tail','coil']]
+ const lists=[['rush','frost'],['fire','nova'],['slash','mountain','cross','soul','crush'],['pincer','breach'],['feathers','sunfall'],['storm','skyfall','breath','tail','coil']]
  for(const [id,list] of lists.entries()){
    if(process.argv.includes('--east')&&id<3)continue
+   if(process.argv.includes('--giants')&&![2,3,5].includes(id))continue
    await p.click('#lordsOpen')
    if(id===3){await p.click('#eastTab');await p.waitForTimeout(480);await shot('east-lords')}
    if(id===0){await p.waitForTimeout(480);await shot('lords');assert.ok(await p.locator('.lordArt').first().evaluate(e=>getComputedStyle(e).backgroundImage.startsWith('url(')))}
@@ -48,7 +52,7 @@ try{
       const r=await p.evaluate(a=>runUntil('cast',a),attack)
       console.log(r)
       await shot('lord-'+attack)
-      if(id>=3){
+      if(id>=3||attack==='mountain'){
         const active=await p.evaluate(a=>runUntil('action',a),attack)
         assert.equal(active[0],'action')
         await shot('action-'+attack)
@@ -58,6 +62,14 @@ try{
    }
    const rage=await p.evaluate(a=>runUntil('cast',a,true),list[0])
    assert.equal(rage[2],true)
+   if(id===2){
+     for(const a of ['reverse','mountain']){
+       const state=await p.evaluate(name=>runUntil('cast',name,true),a)
+       console.log(state)
+       assert.equal(state[1],a)
+       await shot('fury-'+a)
+     }
+   }
    assert.deepEqual(await p.evaluate(()=>dieLord()),['end',0,false,false])
    assert.ok(await p.isVisible('#quit'))
    if(id===2){

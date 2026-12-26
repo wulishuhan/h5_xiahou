@@ -3,6 +3,7 @@ import reaverBytes from './models/reaver.glb'
 import {reaver} from './reaver'
 import {lords,lordBook,updateLordHud,beginLord,clearLord,lordStep} from './lords'
 import {sculptLord} from './lord-model'
+import {lordEffects} from './lord-fx'
 import {bindMotion} from './motion'
 import {practiceRoom} from './drill'
 import {soundEngine} from './sound'
@@ -35,6 +36,7 @@ const world=new T.Group()
 scene.add(world)
 const ambience=arena(T,world),ray=new T.Raycaster(),ground=new T.Plane(V(0,1))
 const fx=effects(scene,camera,$('fx'))
+const bossFx=lordEffects(world)
 $('sky').src=sky
 $('cover').src=titleArt
 // Sparse sparks are composited over the menu without redrawing the 3D scene.
@@ -122,6 +124,7 @@ function cameraPunch(dir,strength){
   zoomKick=strength;shake=strength
 }
 function clearField(){
+  bossFx.clear()
   counter=threat=null;combatZoom=1
   tale.reset();leapWait=guardWait=ward=gust=0;boon=false;$('boons').hidden=true
   danger.reset();reserves=0
@@ -825,7 +828,7 @@ function takeHit(f,base){
   cameraPunch(knock,.22);fx.impact(p,knock,false,'#ff3b23')
   fx.tag(p,'−'+amount,'#ff704b',true);fx.pulse(p,.9,0xff2222,1)
 }
-const bossApi={tone,fx,punch:cameraPunch,damage:takeHit}
+const bossApi={tone,fx,vfx:bossFx,punch:cameraPunch,damage:takeHit}
 function skipArrival(){
   const f=foes[0]
   if(mode!=='play'||f?.duel?.phase!=='intro')return false
@@ -840,6 +843,7 @@ function tick(dt){
     freeze-=held
     dt-=held*.74
   }
+  bossFx.tick(dt)
   if(counter){
     counter.left-=dt
     if(counter.left<=0||!counterTarget())counter=null
@@ -912,6 +916,17 @@ function tick(dt){
     f.wait-=dt;f.hit-=dt;f.stun-=dt;f.air-=dt
     if(f.boss){
       lordStep(f,p,time,dt,bossApi)
+      // Let a landing carry through, then spring back out of the hero's silhouette.
+      // Moving only during recovery keeps the cast origin and hit area aligned.
+      const s=f.duel
+      if(s.exposed&&[2,3,5].includes(s.id)){
+        const away=f.pos.clone().sub(p),gap=away.length()
+        const radius=s.id===5?2.28:1.86
+        if(gap<radius){
+          if(gap<.25)away.copy(s.dir).negate()
+          push(f.pos,away.normalize(),(radius-gap)*(1-Math.exp(-14*dt)))
+        }
+      }
       continue
     }
     let walking=false
@@ -1188,13 +1203,17 @@ function frame(ms){
     if(playing){
       ambience(time,p,foes)
       const look=V(clamp(p.x+(routeActive?2.42:.33),-13,east-4),.27,clamp(p.z-1.14,-13.25,12))
-      focus.lerp(look,1-Math.exp(-dt*(p.distanceTo(focus)>4.1?14:9)))
       const duel=foes.find(f=>f.boss)
-      const framing=duel?clamp(1.035+.035*(duel.pos.distanceTo(p)-3),1.035,1.30):routeActive?1.076:.96
-      combatZoom+=((counter?.88:framing)-combatZoom)*(1-Math.exp(-dt*6))
+      const giant=duel&&[2,3,5].includes(duel.duel.id)
+      const high=duel?.duel.id===2||duel?.duel.id===5
+      const diving=duel?.duel.move==='skyfall'&&(duel.duel.casting||duel.duel.action)
+      if(giant)look.y+=high?1.47:.58
+      focus.lerp(look,1-Math.exp(-dt*(p.distanceTo(focus)>4.1?14:9)))
+      const framing=duel?clamp(1.035+.035*(duel.pos.distanceTo(p)-3),1.035,1.30)+(diving?.26:high?.12:giant?.06:0):routeActive?1.076:.96
+      combatZoom+=((counter?(high?1.05:.88):framing)-combatZoom)*(1-Math.exp(-dt*6))
       const z=combatZoom-zoomKick*.29
       if(duel){
-        const offset=duel.pos.clone().sub(p).multiplyScalar(.34).clampLength(0,2.5)
+        const offset=duel.pos.clone().sub(p).multiplyScalar(giant?.55:.34).clampLength(0,3.3)
         focus.lerp(look.add(offset),1-Math.exp(-dt*14))
       }
       const recoil=Math.max(0,shake)
@@ -1206,8 +1225,9 @@ function frame(ms){
       look.lerp(focus,.85).addScaledVector(bump,.66)
       if(actor){
         const t=actor.duel.progress,k=easeInOut((t-.7)/.3)
-        const center=actor.pos.clone().add(V(-1.19,actor.duel.id===3?1.35:2.02,0))
+        const center=actor.pos.clone().add(V(-1.19,actor.duel.id===3?1.75:actor.duel.id===2?3.25:actor.duel.id===5?2.78:2.02,0))
         const eye=center.clone().add(V(1.36-t*2,(actor.duel.id===3?3.35:1.41)-1.61*t,(actor.duel.id===3?8.35:actor.duel.id>=3?7.4:6.34)-t*1.61))
+        if(giant)eye.z+=high?2.65:1.85
         camera.position.lerp(eye,1-k);look.lerp(center,1-k)
         hero.visible=k>.45
       }

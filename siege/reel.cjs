@@ -1,7 +1,7 @@
 // Test the real input handlers against a fixed clock. No test hooks in the build.
 const {chromium}=require('playwright-core')
 const fs=require('fs'),assert=require('node:assert/strict')
-const combo=process.argv.includes('--combo'),fps=combo?30:24
+const giants=process.argv.includes('--giants'),combo=process.argv.includes('--combo'),fps=combo?30:24
 const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('main.js','utf8')
  .replace("import {soundEngine} from './sound'",()=>fs.readFileSync('sound.js','utf8')
   .replace('new AudioContext()', 'new OfflineAudioContext(1,48000*26,48000);window.offline=audio')
@@ -9,6 +9,16 @@ const code=require('esbuild').buildSync({stdin:{contents:fs.readFileSync('main.j
   .replaceAll('audio.currentTime','(last/1000)').replace('n.start()','n.start(last/1000)'))
  .replaceAll('requestAnimationFrame(frame)','window.ready=true')+`
 window.advanceReel=(i)=>{
+  if(${giants}){
+    if(i===0||i===120){
+      $('pause').click();$('quit').click()
+      launchDuel=i===0?2:5;$('start').click();skipArrival()
+      if(i===0)foes[0].hp=Math.round(foes[0].max*.47)
+    }
+    frame(last+1000/24)
+    const s=foes[0]?.duel
+    return [mode,wave,kills,s?.move,s?.phase]
+  }
   if(${combo}){
     if(i===0){
       const here=battles[7]
@@ -51,12 +61,12 @@ window.advanceReel=(i)=>{
     const path=cp.execFileSync('python',['-c','import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'],{encoding:'utf8'}).trim()
     const file=cp.spawn(path,['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0','-an','-pix_fmt','yuv420p','-c:v','libx264','-crf','17','-preset','veryfast','-movflags','+faststart','../.tmp_shots/reel-silent.mp4'],{windowsHide:true,stdio:['pipe','ignore','inherit']})
     const finished=new Promise((ok,no)=>file.once('close',n=>n?no(Error('ffmpeg '+n)):ok()))
-    for(let i=0;i<(combo?120:520);i++){
+    for(let i=0;i<(giants?278:combo?120:520);i++){
       const [mode,wave,kills,action,chain]=await page.evaluate(i=>advanceReel(i),i)
       const shot=await page.screenshot({type:'jpeg',quality:94})
-      if(combo&&i%2===0){
+      if(giants&&i%4===0||combo&&i%2===0){
         console.log(i,action,chain)
-        fs.writeFileSync('../.tmp_shots/strike-'+i+'.jpg',shot)
+        fs.writeFileSync((giants?'../.tmp_shots/giant-':'../.tmp_shots/strike-')+i+'.jpg',shot)
       }
       if(i%48===0){console.log(i,wave,kills);fs.writeFileSync('../.tmp_shots/reel'+i+'.jpg',shot)}
       if(!file.stdin.write(shot))await new Promise(ok=>file.stdin.once('drain',ok))
@@ -73,7 +83,7 @@ window.advanceReel=(i)=>{
     const audio=Buffer.from(raw,'base64')
     assert.ok(audio.some(v=>v!==0))
     fs.writeFileSync('../.tmp_shots/game-audio.f32',audio)
-    cp.execFileSync(path,['-hide_banner','-loglevel','error','-y','-i','../.tmp_shots/reel-silent.mp4','-f','f32le','-ar','48000','-ac','1','-i','../.tmp_shots/game-audio.f32','-shortest','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart',combo?'combo.mp4':'snowpass.mp4'],{windowsHide:true})
+    cp.execFileSync(path,['-hide_banner','-loglevel','error','-y','-i','../.tmp_shots/reel-silent.mp4','-f','f32le','-ar','48000','-ac','1','-i','../.tmp_shots/game-audio.f32','-shortest','-c:v','copy','-c:a','aac','-b:a','128k','-movflags','+faststart',giants?'giants.mp4':combo?'combo.mp4':'snowpass.mp4'],{windowsHide:true})
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 })()

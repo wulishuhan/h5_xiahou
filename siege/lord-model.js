@@ -99,10 +99,34 @@ export function sculptLord(id){
   }
   let animateEast
   const wings=[],arms=[],legs=[],weapons=[]
+  function royalBlade(blade){
+    // Faceted steel with an inset fuller. The raised ridges catch light from either side.
+    const rows=[[.43,.085,.04],[.76,.292,.12],[1.04,.23,.1],[1.84,.176,.081],[2.36,.005,.004]]
+    for(const side of [-1,1])for(const face of [-1,1]){
+      for(let i=0;i<3;i++){
+        const verts=[]
+        for(const [y,r,h] of rows){
+          for(const k of [i,i+1]){
+            verts.push(side*r*[0,.36,.74,1][k],y,face*h*[.76,1,.61,0][k])
+          }
+        }
+        const g=new T.PlaneGeometry(1,1,1,rows.length-1)
+        g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+        g.computeVertexNormals()
+        add(blade,g,[0x301546,0x654c83,0xede1ff][i])
+      }
+      horn(blade,light,rows.map(([y,r,h])=>[side*.36*r,y,face*h]),[.019,.025,.022,.016,.002],true)
+    }
+    for(const h of [-1,1]){
+      horn(blade,metal,[[0,.44,0],[h*.29,.49,0],[h*.43,.67,0],[h*.44,.91,0]],[.141,.104,.068,0])
+      add(blade,new T.OctahedronGeometry(1).scale(.116,.174,.055).translate(0,.58,h*.114),0xffce70,true)
+    }
+    for(const y of [-.32,-.21,.24,.35])band(blade,metal,0,y,0,.084,.043,1)
+  }
   if(id>=3){
     animateEast=eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,metal,mat})
   }else{
-  const waist=fox?.29:.48,shoulder=fox?.49:.69
+  const waist=fox?.29:king?.55:.48,shoulder=fox?.49:king?.86:.69
   ball(body,dark,0,.56,0,shoulder,.79,.44)
   plaque(body,[104,588,310,401],(u,v)=>{
     const a=u*1.56,r=shoulder+.11-(shoulder-waist)*v
@@ -110,6 +134,21 @@ export function sculptLord(id){
   })
   band(body,metal,0,.01,0,waist+.1,.13,1)
   ball(body,light,0,0,.47,.103,.12,.065,true)
+  if(king){
+    for(const s of [-1,1]){
+      for(let j=0;j<3;j++){
+        const h=.32+j*.21
+        horn(body,j===2?metal:0xa36638,[[0,h-.11,.55],[s*.38,h,.52],[s*.72,h+.19,.31]],
+          [.025,.046,.026])
+      }
+      for(let j=0;j<3;j++){
+        const x=.12+j*.19
+        add(body,new T.BoxGeometry(.145,.128,.062).translate(s*x,.01,.63-x*x*.72),dark)
+        add(body,new T.OctahedronGeometry(.035).translate(s*x,.01,.677-x*x*.72),metal)
+      }
+    }
+    add(body,new T.OctahedronGeometry(1).scale(.15,.23,.089).translate(0,.55,.61),light,true)
+  }
   for(let i=0;i<12;i++){
     const a=i*tau/12
     plaque(body,[fox?137:87,676,142,314],(u,v)=>{
@@ -141,6 +180,21 @@ export function sculptLord(id){
     plaque(arm,[s<0?3:352,fox?626:553,157,266],(x,v)=>[r*Math.sin(x*1.6),r*(.88-1.78*v),r*(Math.cos(x*1.6)+.09)],14,10)
     band(arm,metal,0,-.26,0,r,.06)
     band(arm,metal,0,-.71,0,r*.7,.075)
+    if(king){
+      // Shingled pauldrons with distinct rims, rivets and bracers.
+      for(let j=0;j<3;j++){
+        const y=.03-j*.146,radius=.482-j*.035
+        band(arm,0x392b49,s*.06,y,0,radius,.18,.86)
+        band(arm,metal,s*.06,y-.08,0,radius+.013,.036,1)
+        for(let k=0;k<5;k++){
+          const a=k*1.22
+          add(arm,new T.OctahedronGeometry(.044).translate(s*.06+radius*Math.sin(a),y-.014,radius*Math.cos(a)),metal)
+        }
+      }
+      band(arm,cloth,0,-.531,0,.266,.266,1.09)
+      for(let j=0;j<3;j++)band(arm,metal,0,-.46-.083*j,0,.282,.023,1)
+      horn(arm,metal,[[s*.3,.1,0],[s*.57,.4,0],[s*.7,.74,-.19]],[.175,.103,.004])
+    }
     for(let q=0;q<3;q++){
       const x=.09+.115*q
       horn(arm,q===1?light:metal,[[s*x,0,0],[s*x*1.56,.24,-.09],[s*(x+.34),.36+.105*q,-.22]],[.108,.078,0],q===1)
@@ -178,16 +232,20 @@ export function sculptLord(id){
       ball(blade,light,0,.09,.18,.162,.195,.162,true)
       arc(blade,metal,0,.09,.16,.253,.029)
       for(let k=0;k<3;k++)horn(blade,0xffc043,[[0,0,.2],[s*.12,.28,.24],[s*.17,.51+k*.03,.23]],[.1,.055,0],true)
-    }else if(s<0||king){
-      const length=king?1.49:2.23
-      band(blade,metal,0,.23,0,.064,king?1:2.33,1)
+    }else if(king){
+      band(blade,metal,0,.12,0,.064,1,1)
+      band(blade,dark,0,.02,0,.069,.48,1)
+      royalBlade(blade)
+    }else if(s<0){
+      const length=2.23
+      band(blade,metal,0,.23,0,.064,2.33,1)
       band(blade,dark,0,.12,0,.063,.52,1)
-      const z=king?.45:1.15
+      const z=1.15
       for(const side of [-1,1]){
         horn(blade,metal,[[0,z,0],[side*.23,z+.09,0],[side*.35,z+.34,0]],[.105,.063,0])
         horn(blade,light,[[side*.13,z+.06,.09],[side*.15,z+.43,.09],[0,length+.21,.09]],[.044,.029,0],true)
       }
-      horn(blade,frost?0xa2d9ff:0x715078,[[0,z,0],[0,z+.25,0],[0,length,0],[0,length+.21,0]],[.13,.182,.104,0],false,.58)
+      horn(blade,0xa2d9ff,[[0,z,0],[0,z+.25,0],[0,length,0],[0,length+.21,0]],[.13,.182,.104,0],false,.58)
     }
   }
 
@@ -213,8 +271,10 @@ export function sculptLord(id){
     for(const g of geos)g.dispose()
   }
   pieces.clear()
-  root.scale.setScalar([.94,.85,1.09,1,.9,.87][id])
+  root.scale.setScalar([.94,.85,1.66,1.36,1.04,1.4][id])
   let last=0
+  const handBasis=new T.Quaternion(),edgeBasis=new T.Euler(0,0,0,'YXZ'),grip=V()
+  const bladeRoll=new T.Quaternion(),bladeAxis=V(0,1,0)
   root.userData.animate=(t,walking,u=0,hit=0,air=0,state={})=>{
     const phase=t*(fox?4:7.7),stride=walking?Math.sin(phase):0
     const lift=state.casting?Math.min(1,u*2.5):0
@@ -241,6 +301,56 @@ export function sculptLord(id){
       wings[i].rotation.set(.118*Math.sin(phase*.61+i)-.26*lift,0,s*(.085*Math.cos(phase*.7)-.27*lift-.23*rage.value))
     }
     halo.rotation.z=t*.32;halo.scale.setScalar(1+.17*lift+.13*rage.value)
+    if(king){
+      const heavy=state.move==='mountain',side=state.move==='reverse'?1:-1
+      const strike=heavy||state.move==='slash'||state.move==='reverse'
+      const smooth=x=>T.MathUtils.smoothstep(x,0,1)
+      const prep=heavy?smooth(u/.49):smooth(u/.68)
+      const swing=state.casting?smooth((u-(heavy?.85:.68))/(heavy?.15:.32)):
+        state.action?1-smooth((state.progress-.15)/.85):0
+      const load=prep*(1-swing)
+      const twist=side*(load*.62-swing*.85)
+      if(strike&&(state.casting||state.action)){
+        body.rotation.set(heavy?-.17*load+.54*swing:.12*swing,heavy?0:twist,.07*twist,'YXZ')
+        body.position.y=1.06+.13*load-(heavy?.26:.14)*swing
+        head.rotation.x=-.38+.18*load-.26*swing
+        head.rotation.y=heavy?0:-twist*.67
+        halo.rotation.z+=load*.44+swing*1.19
+        halo.scale.setScalar(1+.26*load+.09*swing+.13*rage.value)
+        wings.forEach((wing,i)=>wing.rotation.set(-.38*load+.12*swing,0,(i?1:-1)*(-.4*load+.19*swing-.23*rage.value)))
+      }
+      for(let i=0;i<2;i++){
+        const sign=i?1:-1
+        const hand=arms[i],blade=weapons[i]
+        let pitch=1.67+.083*Math.sin(t*2+i),yaw=sign*.73,bank=sign*.31
+        if(strike&&(state.casting||state.action)){
+          const drive=heavy||sign===side
+          hand.rotation.set(-.34-(drive?(heavy?1.83:1.17)*load+1.19*swing:.18*load),
+            sign*(.17+.18*load-.59*swing),sign*(.35+.28*load),'YXZ')
+          if(heavy){
+            pitch-=1.09*load
+            pitch+=.49*swing
+            yaw=sign*(.73-.32*load-.8*swing)
+            bank+=sign*.77*load
+          }else if(drive){
+            yaw+=sign*(.97*load-1.49*swing)
+            pitch-=.46*load+.14*swing
+          }else yaw+=sign*(.33*load+.51*swing)
+        }else if(state.casting){
+          pitch-=.7*lift
+          yaw+=sign*.31*lift
+        }
+        // Express the edge in boss space so raising a pauldron cannot swing
+        // the point through the crown. Limit downstroke by actual grip height.
+        handBasis.multiplyQuaternions(body.quaternion,hand.quaternion)
+        grip.copy(blade.position).applyQuaternion(hand.quaternion).add(hand.position)
+          .applyQuaternion(body.quaternion).add(body.position)
+        pitch=Math.min(pitch,Math.acos(T.MathUtils.clamp((.07-grip.y)/2.36,-1,1)))
+        edgeBasis.set(pitch,yaw,0,'YXZ')
+        blade.quaternion.setFromEuler(edgeBasis).multiply(bladeRoll.setFromAxisAngle(bladeAxis,bank))
+          .premultiply(handBasis.invert())
+      }
+    }
   }
   root.userData.animate(0,false)
   return root

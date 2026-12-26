@@ -16,7 +16,7 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
     ball(g,metal,x,y,z,r*1.4,r*1.4,r)
     ball(g,light,x,y,z+r*.65,r,r,r*.68,true)
   }
-  const legs=[],arms=[],tips=[],wings=[];let spine
+  const legs=[],arms=[],tips=[],wings=[];let spine,pearl
   const crab=id===3,bird=id===4
   if(crab){
     head.position.set(0,.32,.41)
@@ -89,17 +89,27 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
   }else{
     head.position.set(0,1.67,.63)
     spine=jadeSpine(body,head,mat)
+    pearl=joint(head,0,-.75,.87)
+    jewel(pearl,0,0,0,.13)
+    arc(pearl,metal,0,0,.074,.214,.018)
+    horn(head,metal,[[0,.58,.62],[0,1.08,.28],[0,1.52,-.14]],[.15,.09,0])
+    jewel(head,0,.78,.526,.083)
     for(const s of [-1,1]){
-      horn(head,metal,[[s*.46,.39,0],[s*.86,.95,-.3],[s*.72,1.29,-.61],[s*.91,1.56,-.86]],[.16,.13,.08,0])
-      horn(head,metal,[[s*.83,.91,-.3],[s*1.21,1.24,-.57]],[.122,0])
+      const crown=[[s*.46,.39,0],[s*.96,.95,-.3],[s*.88,1.36,-.61],[s*1.34,1.72,-.98]]
+      horn(head,metal,crown,[.19,.146,.094,0])
+      horn(head,light,crown.map(([x,y,z],i)=>[x,y,z+[.18,.139,.095,0][i]]),[.032,.03,.018,0],true)
+      horn(head,metal,[[s*.94,.91,-.3],[s*1.34,1.14,-.51],[s*1.52,1.47,-.68]],[.122,.083,0])
+      horn(head,metal,[[s*.9,1.23,-.48],[s*.71,1.69,-.66]],[.1,0])
+      horn(head,metal,[[0,.67,.54],[s*.33,.77,.45],[s*.65,.59,.34]],[.045,.065,0])
       for(let j=0;j<19;j++){
         const k=j/18,bend=.19*sin(j*4.26)
         const path=[[s*.46,.72-1.28*k,.06],[s*(.75+bend*.52),.72-k*1.22,.02],[s*(.93+bend),.88-1.6*k,-.29],[s*(1.04+bend),1.27-1.85*k,-.63]]
         horn(head,[0x719882,0xe8dfbe,0xeee9cf,0x889a88][j%4],path,[.081,.114,.082,0])
       }
       for(let j=0;j<3;j++)horn(head,0xe8d6a6,[[.24*s,-.31,.73],[s*(.41-j*.1),-.62,.86],[s*(.32-j*.13),-.97-.12*j,.58]],[.06,.048,0])
-      const whisker=joint(head,s*.19,-.19,.91);tips.push(whisker)
-      horn(whisker,0xffffcd,[[0,0,0],[s*.68,.21,.27],[s*1.18,-.42,.24],[s*1.63,-.4,-.24],[s*1.57,-.12,-.3]],[.032,.026,.022,.015,0])
+      const whisker=joint(head,s*.21,-.22,1.15);tips.push(whisker)
+      horn(whisker,0xffebb4,[[0,0,0],[s*.64,.19,.17],[s*1.16,-.47,.2],[s*1.83,-.34,-.28],[s*1.94,.07,-.49],[s*1.73,.24,-.74]],[.048,.037,.027,.022,.015,0])
+      horn(whisker,light,[[0,.01,0],[s*.73,.13,.12],[s*1.12,-.36,.11],[s*1.69,-.42,-.19]],[.017,.012,.008,0],true)
       const arm=joint(body,s*.27,.73,0);arms.push(arm)
       for(let k=0;k<3;k++){
         const ring=joint(arm,s*(.91+.044*k),-.32-.04*k,-.02+k*.105)
@@ -109,7 +119,6 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
       horn(arm,0x13765f,[[0,0,0],[s*.75,-.2,-.41],[s*1.06,-.45,.38]],[.19,.159,.23])
       for(let j=-1;j<=1;j++)horn(arm,metal,[[s*1.06,-.45,.38],[s*(1.06+.22*j),-.39,.63],[s*(1+.24*j),-.62,.84]],[.11,.08,0])
     }
-    jewel(head,0,-.76,.78,.17)
   }
   ball(head,dark,0,0,-.11,.72,.76,.63)
   for(const s of [-1,1]){
@@ -139,6 +148,14 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
     const intro=state.phase==='intro'?sin(pi*p):0,rage=state.enraged?1:0
     const step=walking?sin(10*t):0,flinch=Math.max(0,hit/.19)
     const slam=state.move==='breach',dive=state.move==='sunfall',sweep=state.move==='tail'
+    const fall=state.move==='skyfall',storm=state.move==='storm',breath=state.move==='breath'
+    const smooth=T.MathUtils.smoothstep
+    // The arc peaks before contact. Ground travel itself is handled by lordStep.
+    const ascent=fall?(state.casting?smooth(u,.12,1):state.action?1-smooth(a,.18,.65):0):0
+    const landing=fall&&state.action?sin(pi*smooth(a,.65,1)):0
+    const summon=storm?(state.casting?wind:state.action?1-smooth(a,.52,1):0):0
+    const charge=state.casting?wind:state.action?1-smooth(a,0,.36):0
+    const exhale=breath&&state.action?sin(pi*smooth(a,0,1)):0
     const lift=crab&&slam?2.34*sin(pi*Math.min(1,a/.72)):bird&&dive?2.16*power:0
     body.position.y=(crab?.91:bird?1.53:1.04)+lift+.07*sin(t*3.7)-.2*rest-(crab?.22:0)*wind
     body.rotation.set(-.16*flinch+.23*rest+(bird?.41*ease:0),sweep&&state.action?2*pi*a:.11*step,(crab?.058*step:.085*sin(t*2.3)))
@@ -164,15 +181,22 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
         })
         wings[j].rotation.set(.14*sin(t*4),s*(.33*sin(t*(walking?8:4))-.91*ease),s*(.14*sin(t*4)+.53*power-.44*ease+.24*intro))
       }else{
-        arm.rotation.x=-.86*power+.28*ease
-        tips[j].rotation.z=s*.19*sin(t*3+j)
+        arm.rotation.set(-.48*power-.82*summon+.78*landing+.29*sin(3*t+j),
+          s*(.19*ease-.35*ascent+.41*landing),s*(.61*summon-.29*ascent+.12*sin(t*2+j)))
+        tips[j].rotation.set(.17*sin(t*3.3+j)+.44*ascent-.31*landing,
+          s*(.15*sin(t*2.7+j)+.32*charge),s*(.23*sin(t*3+j)+.38*summon-.3*exhale))
       }
     })
 
     if(spine){
-      spine(t,state,wind,ease)
-      head.rotation.y+=.19*sin(t*1.7)*(1-power)
-      if(state.move==='breath')head.rotation.x+=-.32*wind+.44*ease
+      body.position.y+=1.22*ascent-.26*landing+.35*summon
+      body.rotation.x+=-.26*ascent+.24*landing
+      if(sweep&&state.action)body.rotation.y=2*pi*smooth(a,0,1)
+      spine(t,state,charge,ease,ascent,landing,summon,exhale)
+      head.rotation.y+=.19*sin(t*1.7)*(1-power)+.14*summon*sin(8*t)
+      head.rotation.x+=-.32*(breath?charge:0)+.44*exhale-.25*summon+.35*landing
+      pearl.scale.setScalar(1+.08*sin(4*t)+.63*charge+.33*summon)
+      pearl.rotation.y=.46*sin(t*3)
     }
   }
 }

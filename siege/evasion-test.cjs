@@ -19,6 +19,15 @@ assert.ok(Math.abs(incoming(boss,{x:8,z:0})-.16)<1e-6)
 s.scored=true
 assert.equal(incoming(boss,{x:8,z:0}),Infinity)
 console.log('rush, feathers, coil, missed lane and spent strikes OK')
+Object.assign(s,{move:'reverse',scored:false,casting:true,action:false,left:.17,
+  areas:[{x:0,z:0,r:4.35,inner:0,sector:.12,dx:1,dz:0,delay:0}]})
+assert.equal(incoming(boss,{x:4,z:0}),.17)
+for(const pt of [{x:-1,z:0},{x:.1,z:3},{x:4.4,z:0}])assert.equal(incoming(boss,pt),Infinity)
+Object.assign(s,{move:'skyfall',casting:false,action:true,duration:.98,left:.5,
+  areas:[{x:0,z:0,r:4.3,inner:0,delay:.637}]})
+assert.ok(Math.abs(incoming(boss,{x:3,z:0})-.157)<1e-6)
+assert.equal(warning([boss],p),null)
+console.log('reverse sector and delayed dive OK')
 const guard={type:'sentinel',obj:{rotation:{y:Math.PI/2}},pos:{x:1,z:2},hp:100,reach:4.1,wind:.16,stun:0}
 assert.equal(incoming(guard,{x:4,z:2.6}),.16)
 for(const pt of [{x:4,z:2.71},{x:.9,z:2},{x:5.2,z:2}])assert.equal(incoming(guard,pt),Infinity)
