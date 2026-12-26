@@ -412,6 +412,41 @@ body,#stage{background:#080707}
 </style>
 </head>
 <body>
+<style>
+#castOpen{position:absolute;z-index:1;left:393px;top:22px;letter-spacing:3px;height:50px;background:#231812db;border:1px solid #936544;color:#ffdfaa;padding:0 20px;font:600 22px var(--kai)}
+#menu.paused #castOpen{display:none}
+#fieldGuide{z-index:6;background:#09090b;isolation:isolate;overflow:hidden;font-family:var(--kai)}
+.inkPortrait{background-size:201% 201%;background-repeat:no-repeat}
+.inkPortrait.protagonist{background-size:cover}
+#characterArt{position:absolute;right:0;top:0;width:738px;height:738px;mask-image:linear-gradient(90deg,transparent,#000 24%)}
+#characterArt.protagonist{width:915px;mask-image:linear-gradient(90deg,transparent,#000 32%)}
+#fieldGuide:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 50%,color-mix(in srgb,var(--tint) 10%,transparent),transparent 67%)}
+#fieldGuide:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#08090b85 35%,transparent 70%),linear-gradient(#05050888,transparent 21% 77%,#050508b8);z-index:1}
+#fieldGuide header{position:relative;display:flex;align-items:center;gap:24px;z-index:2;padding:34px 56px;letter-spacing:5px;color:#efcf97;font-size:30px}
+#fieldGuide header:before{content:"";width:4px;height:30px;background:#ae3121}
+#fieldGuide header button{margin-left:auto}
+#castBio{position:absolute;top:144px;left:72px;width:456px;z-index:2}
+#characterRole{letter-spacing:9px;font-size:21px;color:var(--tint)}
+#characterName{font:900 82px/1.32 var(--kai);letter-spacing:12px;margin:0;color:#fff0d6;text-shadow:1px 4px 10px #000}
+#characterVerse{font-size:20px;color:#d9b98c;letter-spacing:1px;margin:0 0 30px}
+#characterLore{border-top:1px solid #c498584d;padding-top:23px;display:grid;grid-template-columns:72px 1fr;gap:17px 12px;margin:0}
+#characterLore dt{color:var(--tint);font-size:23px;letter-spacing:4px}
+#characterLore dd{font:17px/1.65 "Microsoft YaHei",sans-serif;color:#e3dbce;margin:0}
+#castList{position:absolute;bottom:62px;left:72px;z-index:2;display:flex;gap:14px}
+#castList button{width:80px;height:88px;border:1px solid #9b7e58;filter:saturate(.5) brightness(.68);transition:filter .2s,transform .2s}
+#castList button[aria-pressed=true],#castList button:hover{filter:none;transform:translateY(-6px);border-color:var(--tint);box-shadow:0 0 0 3px #130f0d,0 0 0 4px var(--tint)}
+#sighting{position:absolute;left:0;top:186px;width:287px;height:105px;background:linear-gradient(90deg,#0c0908 65%,transparent);border-left:3px solid var(--tint);font-family:var(--kai)}
+#sighting i{display:block;width:112px;height:105px;mask-image:linear-gradient(90deg,black 68%,transparent)}
+#sighting div{position:absolute;top:10px;left:114px}
+#sighting b{display:block;font-size:26px;letter-spacing:4px;color:var(--tint)}
+#sighting small{letter-spacing:4px;color:#cfbd9f}
+#sighting span{font-size:16px;color:white}
+#finisher{position:absolute;left:0;top:118px;width:670px;height:180px;overflow:hidden;clip-path:polygon(0 9%,96% 2%,83% 12%,100% 9%,79% 80%,86% 80%,0 100%);background:#14090b;pointer-events:none;z-index:5}
+#finisher i{position:absolute;inset:0;background:center 41%/cover;transform:scale(var(--zoom))}
+#finisher:after{content:"";position:absolute;inset:0;background:linear-gradient(107deg,transparent calc(var(--sweep) - 24%),#fff8 var(--sweep),transparent calc(var(--sweep) + 3%));mix-blend-mode:screen}
+#finisher b{position:absolute;inset:0;padding:39px 0 0 349px;font:italic 900 66px var(--kai);letter-spacing:6px;color:var(--tint);text-shadow:0 3px 9px #000;background:linear-gradient(90deg,transparent 42%,#08060abe 77%)}
+@media(prefers-reduced-motion:reduce){#finisher{display:none}}
+</style>
 <div id="stage">
 <img id="sky" class="layer" alt="" draggable="false">
 <canvas class="layer" id="game" aria-label="烬夜关战场"></canvas>
@@ -422,6 +457,7 @@ body,#stage{background:#080707}
 <div id="marchGrid"></div><footer>点选任一关出战　·　破阵后继续东进　·　战败可从本关重试</footer>
 </section>
 <main id="menu" class="layer">
+<button id="castOpen">人物志</button>
 <button disabled id="campaignOpen">行军图</button>
   <img id="cover" class="layer" alt="" draggable="false">
   <div id="sparks" class="layer" aria-hidden="true"></div>
@@ -447,6 +483,12 @@ body,#stage{background:#080707}
   </div>
 
 </main>
+<section id="fieldGuide" class="layer" hidden>
+  <div id="characterArt" class="inkPortrait"></div>
+  <header>人物志<button class="bevel" id="closeFieldGuide">返回</button></header>
+  <div id="castBio"><div id="characterRole"></div><h2 id="characterName"></h2><p id="characterVerse"></p><dl id="characterLore"></dl></div>
+  <nav id="castList" aria-label="人物"></nav>
+</section>
 <section id="lordBook" class="layer" hidden>
   <header><h2>将魂录</h2><nav id="lordTabs"><button id="westTab">雪关三将</button><button id="eastTab">东境三煞</button></nav><button id="retinue" aria-pressed="false">携带亲卫</button><button id="closeLords" class="bevel">返回</button></header>
   <div id="lordCards"></div>
@@ -473,6 +515,8 @@ body,#stage{background:#080707}
   <p id="gesture">拖动旋转　·　滚轮或双指缩放</p>
 </section>
 <section id="hud" class="layer" hidden>
+  <div id="sighting" hidden><i class="inkPortrait"></i><div><small></small><b></b><span></span></div></div>
+  <div id="finisher" hidden><i></i><b></b></div>
   <div id="arrival" class="layer"><div><span id="arrivalSub"></span><b id="arrivalTitle"></b></div><small>点按跳过</small></div>
   <div class="status"><div class="face" id="face"></div>
     <div class="meters"><div class="row"><span>朔狼</span><b id="hp"></b></div>

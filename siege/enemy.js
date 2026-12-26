@@ -7,7 +7,8 @@ function sculpt(T, type) {
   const iron = king ? 0x47346b : swift ? 0x30505a : 0x364056
   const trim = king ? 0xffbe57 : swift ? 0x96cfc4 : 0xb79358
   const dark = 0x151529, cloth = sentinel?0x992122:king ? 0x841552 : swift ? 0x117069 : 0x772c38
-  const steel = 0xbcd7e2, bone = 0x97b5ae, jade = 0x42ffca
+  const steel = 0xbcd7e2, bone = 0xd9cab0, jade = 0x42ffca
+  const silver=[0xe2f1ec,0xa6c5c9,0x7595a0,0xfafff3]
   const parts = {}
   let xyz = [], rgb = []
   function part(name) {
@@ -31,6 +32,20 @@ function sculpt(T, type) {
   const box = (c,x,y,z,w,h,d,...r)=>shape(new T.BoxGeometry(w,h,d),c,x,y,z,...r)
   const ring = (c,x,y,z,t,b,h,...r)=>shape(new T.CylinderGeometry(t,b,h,8).scale(1,1,.79),c,x,y,z,...r)
   const gem = (c,x,y,z,w,h,d)=>shape(new T.OctahedronGeometry().scale(w,h,d),c,x,y,z)
+  // Compact tapered curved strips, baked once into the class mesh.
+  function lock(color,width,points,segments=6){
+    const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+    const g=new T.TubeGeometry(path,segments,width,5,false)
+    const a=g.attributes.position,q=new T.Vector3()
+    for(let j=0;j<=segments;j++){
+      const t=j/segments,center=path.getPointAt(t)
+      for(let i=j*6;i<j*6+6;i++){
+        q.fromBufferAttribute(a,i).lerp(center,.998*t*t)
+        a.setXYZ(i,q.x,q.y,q.z)
+      }
+    }
+    shape(g,color,0,0,0)
+  }
   ring(dark,0,.99,0,.32,.23,.64)
   ring(cloth,0,.68,0,.22,.36,.37)
   for(let j=0;j<3;j++){
@@ -58,38 +73,59 @@ function sculpt(T, type) {
     }
   }
   ring(dark,0,1.579,0,.257,.2,.38)
-  shape(new T.SphereGeometry(1,16,7,0,Math.PI*2,0,Math.PI*.5).scale(.332,.249,.272),iron,0,1.676,0)
-  for(let j=0;j<4;j++){
-    const band=new T.TorusGeometry(.334,.014,4,16,Math.PI)
-    band.scale(1,.756,.82).rotateY(j*Math.PI/4)
-    shape(band,trim,0,1.676,0)
+  if(swift){
+    shape(new T.SphereGeometry(1,12,8).scale(.284,.267,.275),silver[2],0,1.696,-.047)
+    ring(0xd99d52,0,1.93,-.116,.101,.136,.072)
+    ring(cloth,0,1.393,0,.304,.351,.108,.13)
+    ring(0x14a492,0,1.434,0,.285,.32,.046,-.12)
+    gem(0x152434,0,1.492,.217,.189,.145,.11)
+    gem(0x86bdc7,0,1.498,.314,.016,.127,.014)
+    for(const s of [-1,1]){
+      for(let j=0;j<5;j++){
+        const x=.08+j*.047
+        lock(silver[j%4],.066,[[s*.021,1.921,-.132],[s*x,1.906,.074],
+          [s*.18*j/4,1.785,.248-j*.02],[s*x,1.598-j*.042,.267-j*.043]])
+      }
+      lock(0xdec18c,.017,[[s*.02,1.398,.27],[s*.1,1.502,.28],[s*.2,1.554,.172]],4)
+      lock(cloth,.067,[[s*.173,1.391,-.08],[s*.326,1.456,-.368],[s*.344,1.27,-.83],[s*.521,1.382,-1.05]])
+    }
+  }else{
+    shape(new T.SphereGeometry(1,16,7,0,Math.PI*2,0,Math.PI*.5).scale(.332,.249,.272),iron,0,1.676,0)
+    for(let j=0;j<4;j++){
+      const band=new T.TorusGeometry(.334,.014,4,16,Math.PI)
+      band.scale(1,.756,.82).rotateY(j*Math.PI/4)
+      shape(band,trim,0,1.676,0)
+    }
+    ring(trim,0,1.676,0,.32,.333,.041)
+    ring(trim,0,1.91,0,.067,.114,.068)
+    gem(cloth,0,1.933,-.075,.086,.08,.178)
+    gem(trim,0,1.728,.243,.067,.139,.04)
+    gem(king?trim:bone,0,1.477,.195,.174,.134,.061)
+    gem(king?0x6c3712:dark,0,1.516,.251,.036,.058,.027)
+    if(!king){
+      box(dark,0,1.425,.234,.177,.081,.023)
+      for(let j=-2;j<=2;j++){
+        box(bone,j*.035,1.455,.25,.029,.044,.021)
+        box(bone,j*.035,1.4,.25,.028,.036,.021)
+      }
+    }
   }
-  ring(trim,0,1.676,0,.32,.333,.041)
-  ring(trim,0,1.91,0,.067,.114,.068)
-  gem(cloth,0,1.933,-.075,.086,.08,.178)
-  gem(trim,0,1.728,.243,.067,.139,.04)
-  gem(bone,0,1.49,.174,.173,.121,.066)
   for(const s of [-1,1]){
+    if(swift)continue
     for(let j=0;j<3;j++){
       const r=.25+j*.017
       box(j===2?trim:iron,s*r,1.635-j*.077,-.104,.105,.091,.335,s*.16)
     }
-    if(swift){
-      gem(trim,s*.28,1.78,-.096,.052,.123,.124)
-      ring(steel,s*.348,1.891,-.16,0,.077,.33,-s*.55,-.56)
-    }
     box(iron,s*.218,1.522,.037,.102,.272,.286,.21*s)
-    box(dark,s*.055,1.438,.194,.02,.071,.024)
-    box(trim,s*.106,1.641,.211,.174,.029,.041,s*.26)
-    gem(iron,s*.156,1.489,.185,.071,.129,.041)
+    box(king?trim:bone,s*.106,1.641,.211,.19,.047,.071,s*.26)
+    gem(king?0xd58223:bone,s*.146,1.497,.184,.067,.102,.061)
     gem(trim,s*.179,1.489,.212,.019,.046,.013)
     gem(trim,s*.142,1.754,.203,.029,.052,.017)
     if(king){
-      ring(trim,s*.332,1.802,0,.062,.107,.343,-s*1.03)
-      ring(trim,s*.49,1.986,0,0,.064,.259,-s*.24)
+      lock(trim,.121,[[s*.17,1.744,.077],[s*.403,1.812,.107],[s*.557,1.978,.063],[s*.498,2.246,-.074]],10)
+      lock(0xffe58f,.026,[[s*.215,1.783,.187],[s*.42,1.824,.201],[s*.579,2.013,.113],[s*.498,2.246,-.074]])
+      lock(trim,.057,[[s*.206,1.537,.191],[s*.154,1.531,.249],[s*.075,1.459,.248],[s*.115,1.37,.222]])
       gem(iron,s*.39,1.246,-.19,.241,.29,.191)
-    } else if(swift) {
-      box(cloth,s*.13,1.45,-.384,.093,.053,.567,s*.35,-.39)
     }
   }
   // Broken crests and cloth streamers distinguish the three silhouettes.
@@ -102,14 +138,19 @@ function sculpt(T, type) {
       box(trim,.25*s,1.33,.24,.24,.065,.08,s*.49)
     }
     gem(0xff397d,0,1.82,.21,.052,.102,.085)
-  }else if(swift){
-    for(let j=0;j<4;j++)box(cloth,(j-1.5)*.095,1.73,-.35-j*.065,.081,.076,.82,.23,-.33)
-  }else{
+  }else if(!swift){
     ring(trim,0,1.92,0,.084,.12,.11)
   }
   fitHead(crown)
   part('body')
-  if(!king&&!swift){
+  if(swift){
+    for(let j=-3;j<=3;j++){
+      const x=j*.054
+      lock(silver[(j+4)%4],.087,[[0,0,0],[x,.26,-.17],[x*1.32,.31,-.46],
+        [x*.94-.14,.11,-.805],[x*1.21-.06,-.31+.123*Math.abs(j),-1.16+.082*Math.abs(j)]],9)
+    }
+    part('plume')
+  }else if(!king){
     for(const s of [-1,0,1]){
       const path=new T.CatmullRomCurve3([new T.Vector3(),new T.Vector3(s*.065,.21,-.08),
         new T.Vector3(s*.078,.25,-.33),new T.Vector3(s*.052,.119,-.57),
@@ -125,8 +166,8 @@ function sculpt(T, type) {
     part('plume')
   }
   for(const s of [-1,1]){
-    box(jade,.099*s,1.589,.223,.143,.052,.042,s*.26)
-    gem(0xe5fffd,.088*s,1.589,.25,.025,.021,.009)
+    box(king?0xff3411:swift?0x57eaff:jade,.099*s,1.589,.223,.143,.045,.042,s*.26)
+    gem(king?0xffffae:0xe5fffd,.088*s,1.589,.25,.025,.021,.009)
   }
   fitHead(0)
   part('eyes')
@@ -172,11 +213,11 @@ function sculpt(T, type) {
         box(0xcb40aa,0,-.5,1.05,.08,.055,1.15)
       }
     } else {
-      ring(iron,0,-.373,.313,.311,.31,.104,0,Math.PI/2)
-      ring(trim,0,-.373,.367,.26,.26,.028,0,Math.PI/2)
-      gem(iron,0,-.373,.388,.224,.244,.093)
-      for(let i=0;i<8;i++)gem(trim,Math.sin(i*.785)*.22,-.373+Math.cos(i*.785)*.22,.416,.031,.031,.029)
-      gem(king?0xff3f94:jade,0,-.373,.473,.063,.083,.044)
+      shape(new T.CylinderGeometry(.399,.355,.105,16),0x724827,0,-.373,.313,0,Math.PI/2)
+      shape(new T.TorusGeometry(.351,.027,4,20),trim,0,-.373,.377)
+      shape(new T.TorusGeometry(.19,.022,4,16),trim,0,-.373,.392)
+      for(let i=0;i<12;i++)gem(trim,Math.sin(i*.524)*.287,-.373+Math.cos(i*.524)*.287,.389,.031,.031,.029)
+      gem(king?0xff3f94:jade,0,-.373,.402,.153,.153,.082)
     }
     part(s===-1?'right':'left')
   }
@@ -217,6 +258,7 @@ export function enemy(T,type='grunt') {
   }
   add(torso,'body'); add(torso,'eyes')
   const plume=geo.plume?add(torso,'plume',0,2.02):null
+  if(swift)plume.position.z=-.14
   const arms = [add(torso,'right',-.409,1.249),add(torso,'left',.409,1.249)]
   const shaft=sentinel?add(torso,'halberd'):null
   const legs = [add(root,'leg',-.154,.665),add(root,'leg',.154,.665)]

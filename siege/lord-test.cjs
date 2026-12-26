@@ -1,6 +1,7 @@
 const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 const code=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:fs.readFileSync('main.js','utf8').replaceAll('requestAnimationFrame(frame)','window.ready=true')+`
 window.entry=()=>{for(let i=0;i<45;i++){time+=1/60;tick(1/60)}frame(last+1000/60)}
+window.skillShot=()=>{energy=100;burst();for(let i=0;i<5;i++)frame(last+1000/24)}
 window.settleCards=()=>{for(let j=0;j<17;j++)frame(last+1000/24)}
 window.soulTrial=(kind)=>{
   const events=[]
@@ -84,6 +85,24 @@ try{
  await shot('menu')
  const opening=process.argv.includes('--opening')
  const raid=process.argv.includes('--raid')
+ if(process.argv.includes('--cast')){
+   if(raid)await p.click('#closeLords')
+   await p.click('#castOpen')
+   await p.waitForFunction(()=>getComputedStyle(document.querySelector('#characterArt')).backgroundImage.startsWith('url('))
+   await p.waitForTimeout(400)
+   await shot('cast-hero')
+   for(const [i,name] of ['枯骨卫','青翎','镇岳','裂山'].entries()){
+     await p.keyboard.press('ArrowRight')
+     assert.equal(await p.textContent('#characterName'),name)
+     await shot('cast-'+i)
+   }
+   await p.keyboard.press('Escape')
+   await p.click('#start')
+   await p.evaluate(()=>fieldScene(48));await shot('first-contact')
+   await p.evaluate(()=>skillShot());await shot('hero-cut')
+   await p.click('#pause');await p.click('#quit')
+   if(raid)await p.evaluate(()=>{location.hash='raid'})
+ }
  if(raid){
    for(const [id,n] of [[5,7],[0,5]]){
      if(!id){
@@ -93,6 +112,7 @@ try{
      }else await shot('raid-menu')
      assert.equal(await p.getAttribute('#retinue','aria-pressed'),'true')
      await p.click('.lordCard:nth-child('+(id+1)+')')
+     if(id===5){await p.evaluate(()=>entry());await shot('court-arrival')}
      assert.deepEqual(await p.evaluate(()=>escortScene()),[n,1])
      await shot('raid-'+id)
      await p.click('#pause');await p.click('#quit')

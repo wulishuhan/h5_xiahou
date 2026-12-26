@@ -7,26 +7,32 @@ export function jadeSpine(body,head,mat,tail){
   skin.uniforms={...mat.uniforms,waveTime:{value:0},surge:{value:0}}
   skin.fragmentShader='uniform float waveTime,surge;\n'+skin.fragmentShader
   skin.fragmentShader=skin.fragmentShader.replace('vec3 base=U.x<0.?C:texture2D(art,U).rgb*C;',`
-    vec2 q=vec2(U.x*20.,U.y*39.);
-    float y=floor(q.y);
-    float cell=abs(fract(q.x+.5*mod(y,2.))-.5);
-    float d=fract(q.y)+1.54*cell*cell;
-    float crest=1.-smoothstep(.02,.081,abs(d-1.));
-    float edge=smoothstep(.92,1.,d);
+    // Stagger rows along the spine, not around it. Smoothly overlap the two
+    // nearest rows so no hard cross-section shows through during turns.
+    vec2 q=vec2(U.x*16.,U.y*37.-5.*pow(U.y,6.));
+    q.y+=.55*sin(6.283185*U.x+U.y*9.);
+    vec2 a=fract(q)-.5,b=fract(q+.5)-.5;
+    float da=a.y+2.45*a.x*a.x,db=b.y+2.45*b.x*b.x;
+    float aa=clamp(fwidth(q.y)*.53,.018,.2);
+    float mask=smoothstep(.29-aa,.29+aa,da);
+    float d=mix(da,db,mask);
+    float crest=1.-smoothstep(.014,.048+aa,abs(d-.235));
+    float seamDark=1.-smoothstep(.008,.056+aa,abs(d-.29));
     float spine=cos(U.x*6.283185);
     float belly=1.-smoothstep(-.73,-.61,spine);
     vec3 jade=mix(vec3(.002,.014,.034),vec3(.019,.274,.201),.55+.37*spine+.08*sin(q.y*.6));
-    jade*=.64+.47*d-.42*edge;
+    jade*=.76+.55*d-.49*seamDark;
+    jade+=vec3(.05,.15,.12)*pow(max(0.,sin(3.14159*(d+.49))),4.);
     float wave=pow(.5+.5*cos(19.*U.y-6.*waveTime),7.);
     jade+=(.18+surge*.82)*wave*(.15+.75*crest)*vec3(.19,.86,.56);
-    jade+=crest*vec3(.082,.33,.25);
+    jade+=crest*vec3(.042,.16,.105);
     float inlay=1.-smoothstep(.008,.037,abs(spine-.34-.075*sin(47.*U.y)));
     jade+=inlay*vec3(.87,.49,.12)*(.74+.71*wave);
     jade+=vec3(.58,.34,.082)*(1.-smoothstep(.034,.092,abs(spine+.59)));
     vec3 etch=texture2D(art,vec2(.742+.075*abs(sin(6.283185*U.x)),.245+.075*sin(42.*U.y))).rgb;
-    jade=jade*(.66+.7*etch.g)+.045*etch+smoothstep(.86,1.,d)*vec3(.12,.16,.05);
-    float seam=abs(fract(q.y)-.5);
-    vec3 ivory=mix(vec3(.94,.66,.27),vec3(.32,.13,.045),smoothstep(.32,.49,seam));
+    jade=jade*(.76+.44*etch.g)+.026*etch;
+    float seam=abs(fract(q.y*.74+.65*spine)-.5);
+    vec3 ivory=mix(vec3(.69,.44,.18),vec3(.18,.083,.035),smoothstep(.36,.5,seam));
     vec3 base=mix(jade,ivory*(.64+.48*etch.g),belly);
   `)
   g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(pos.count*3).fill(1),3))

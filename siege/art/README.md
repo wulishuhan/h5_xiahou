@@ -1,5 +1,9 @@
 # 雪关美术资源
 
+## awakening.png 与 legion.png
+
+使用内置 imagegen，以项目原有的 `shuolang-design.png` 为造型和画风参考生成。前者为朔狼拔刀横幅，后者按左上、右上、左下、右下排列枯骨卫、青翎、镇岳和裂山。人物志、首次遭遇提示和绝技演出共用这两张图。
+
 ## nature.json
 
 15 个自然与露营模型来自 Kenney 的 [Nature Kit](https://kenney.nl/assets/nature-kit)，使用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。取自 Station Sciences 的 [顶点色版本及授权说明](https://github.com/Station-Sciences/bot-crossing/blob/9f7dc6536aacbce2203bb705e3f0cf1772ea3fb7/public/assets/CREDITS.md)，本项目进一步去重、量化，按场景调整色调。运行游戏无需联网。

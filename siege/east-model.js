@@ -16,7 +16,7 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
     ball(g,metal,x,y,z,r*1.4,r*1.4,r)
     ball(g,light,x,y,z+r*.65,r,r,r*.68,true)
   }
-  const legs=[],arms=[],tips=[],wings=[];let spine,pearl,tail
+  const legs=[],arms=[],tips=[],wings=[];let spine,pearl,tail,jaw
   const crab=id===3,bird=id===4
   if(crab){
     head.position.set(0,.32,.41)
@@ -115,12 +115,31 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
         horn(tail,light,path.map(([x,y,z])=>[x,y+.08,z]),[.014,.03,.018,.011,0],true)
       }
     }
-    pearl=joint(head,0,-.75,.87)
-    jewel(pearl,0,0,0,.13)
-    arc(pearl,metal,0,0,.074,.214,.018)
+    jaw=joint(head,0,-.238,.18)
+    ball(jaw,0x103b37,0,-.31,.46,.31,.151,.45)
+    ball(jaw,0x4a1722,0,-.231,.51,.245,.074,.345)
+    pearl=joint(head,0,-1.12,.89)
+    ball(pearl,0x063341,0,0,0,.153,.153,.153)
+    ball(pearl,light,-.025,.026,.087,.094,.094,.092,true)
+    arc(pearl,metal,0,0,.016,.207,.018)
+    arc(pearl,0xffebb0,0,0,.015,.259,.007)
     horn(head,metal,[[0,.58,.62],[0,1.08,.28],[0,1.52,-.14]],[.15,.09,0])
     jewel(head,0,.78,.526,.083)
     for(const s of [-1,1]){
+      // Hooked ivory canines, cheek plates and layered brows remain readable
+      // from the side, where the portrait relief is foreshortened.
+      horn(head,0x174e47,[[s*.53,.01,.15],[s*.48,-.17,.52],[s*.32,-.28,.99],[s*.21,-.27,1.21]],[.26,.226,.148,.068])
+      horn(head,0xffedd0,[[s*.254,-.331,1.133],[s*.244,-.443,1.18],[s*.195,-.62,1.14]],[.072,.049,0])
+      for(let j=0;j<4;j++){
+        const x=s*(.227+.014*j),z=.76-j*.108
+        horn(jaw,0xe7ce93,[[x,-.232,z],[x*1.09,-.159,z+.032],[x,-.098,z+.047]],[.038,.024,0])
+      }
+      horn(jaw,metal,[[s*.06,-.436,.83],[s*.26,-.367,.62],[s*.312,-.25,.26],[s*.43,-.11,.09]],[.015,.045,.046,0])
+      for(let k=0;k<3;k++){
+        const y=.23+k*.07
+        horn(head,k===0?0xffebcb:0xc1d5bd,[[s*.413,y+.135,.54],[s*.567,y+.235,.448],[s*.679,y+.318,.36],[s*(.94-k*.07),y+.58,.09]],[.01,.038,.047,0])
+        horn(head,0xcfa253,[[s*.52,-.13*k,.51],[s*.68,.03-.12*k,.22],[s*1.04,.24-.14*k,-.14]],[.025,.048,0])
+      }
       const crown=[[s*.46,.39,0],[s*.96,.95,-.3],[s*.88,1.36,-.61],[s*1.41,1.93,-1.19]]
       horn(head,metal,crown,[.19,.146,.094,0])
       horn(head,light,crown.map(([x,y,z],i)=>[x,y,z+[.18,.139,.095,0][i]]),[.032,.03,.018,0],true)
@@ -134,7 +153,7 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
       }
       for(let j=0;j<3;j++)horn(head,0xe8d6a6,[[.24*s,-.31,.73],[s*(.41-j*.1),-.62,.86],[s*(.32-j*.13),-.97-.12*j,.58]],[.06,.048,0])
       const whisker=joint(head,s*.21,-.22,1.15);tips.push(whisker)
-      horn(whisker,0xffebb4,[[0,0,0],[s*.64,.19,.17],[s*1.16,-.47,.2],[s*1.83,-.34,-.28],[s*1.94,.07,-.49],[s*1.73,.24,-.74]],[.048,.037,.027,.022,.015,0])
+      horn(whisker,0xffebb4,[[0,0,0],[s*.64,.19,.17],[s*1.16,-.47,.2],[s*1.83,-.34,-.28],[s*1.94,.07,-.49],[s*1.73,.24,-.74]],[.033,.024,.017,.012,.008,0])
       horn(whisker,light,[[0,.01,0],[s*.73,.13,.12],[s*1.12,-.36,.11],[s*1.69,-.42,-.19]],[.017,.012,.008,0],true)
       const arm=joint(body,s*.27,.73,0);arms.push(arm)
       for(let k=0;k<3;k++){
@@ -232,7 +251,9 @@ export function eastern(id,{body,head,halo,ball,band,arc,horn,plaque,light,dark,
       head.rotation.z+=.13*sin(2.3*t+.6)-.21*intro-.19*ascent
       head.rotation.y+=.19*sin(t*1.7)*(1-power)+.14*summon*sin(8*t)
       head.rotation.x+=-.32*(breath?charge:0)+.44*exhale-.25*summon+.35*landing
-      pearl.scale.setScalar(1+.08*sin(4*t)+.63*charge+.33*summon)
+      jaw.rotation.x=.019+.023*sin(t*3.2)+.22*exhale+.093*summon+.043*intro
+      pearl.position.y=-1.12+.076*sin(2.9*t)-.17*summon
+      pearl.scale.setScalar(1+.08*sin(4*t)+.38*charge+.17*summon)
       pearl.rotation.y=.46*sin(t*3)
     }
   }

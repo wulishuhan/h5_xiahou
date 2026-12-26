@@ -2,6 +2,7 @@ import {landmarks} from './landmarks'
 import {snowPine} from './snow-grove'
 import road from './art/road.png'
 import {sections} from './route'
+import {courtGates} from './jade-court'
 import court from './art/court.png'
 // The north gate at dusk. World units are metres.
 export function arena(T, scene) {
@@ -37,6 +38,7 @@ export function arena(T, scene) {
     field.rotation.x=-Math.PI/2;field.position.x=(a+b)/2
     if(i===0)field.material.color.set(0xc7d5ef)
     if(i===2)field.rotation.z=Math.PI
+    if(i===sections.length-1)field.material.color.set(0x729b98)
     scene.add(field)
   }
   const water=new T.Mesh(new T.PlaneGeometry(408,105),new T.ShaderMaterial({
@@ -307,19 +309,9 @@ export function arena(T, scene) {
       glow(x,h/2,z+.14,.055,h,.046,0xc9a0ff)
       part(x,h,z,1.16,.16,.32,gold);part(x,h+.46,z,.18,.82,.21,wood)
     }
-    for(let i=0;i<4;i++){
-      const x=272+s*(4+i*3.45)
-      part(x,4,-14,1.46,9,1.46,0x30203a)
-      for(const y of [.3,1.1,6.6,8])part(x,y,-14,1.89,.3,1.89,gold)
-      glow(x,4,-13.23,.15,4.9,.09,0xcc7bff)
-      torch(x,-12.5)
-    }
   }
   tower(272,0,-17,19,5);tower(272,6.5,-17,12,3);tower(272,11,-17,7,2)
-  for(let i=0;i<60;i++){
-    const a=i*Math.PI/30
-    part(272+3.25*Math.cos(a),4.4+3.25*Math.sin(a),-13.4,.13,.35,.16,0xeab0ff,a,cube,light)
-  }
+  courtGates(T,part,light,torch)
   for(const b of chunks.values()){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(b.v,3))
@@ -353,7 +345,7 @@ export function arena(T, scene) {
   const decor=landmarks(T,scene,paint)
   return (t,pos,foes)=>{
     decor(t,pos,foes)
-    const palette=pos.x<110?0xe4faff:pos.x<142?0x88ffc4:pos.x<168?0x99deff:pos.x<225?0xff8c38:0xdf9aff
+    const palette=pos.x<110?0xe4faff:pos.x<142?0x88ffc4:pos.x<168?0x99deff:pos.x<225?0xff8c38:pos.x<258?0xdf9aff:0x7dfce0
     snow.material.color.set(palette);rim.color.set(pos.x<110?0x84ceff:palette)
     water.material.uniforms.clock.value=t
     const rising=pos.x>=168,leaves=pos.x>=110&&pos.x<142

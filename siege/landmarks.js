@@ -1,6 +1,7 @@
 // Local detail for the part of each battlefield visible from the combat camera.
 import {battles} from './route'
 import {snowPine,snowWash} from './snow-grove'
+import {jadeFloor,jadeShrine} from './jade-court'
 import sources from './art/nature.json'
 export function landmarks(T,scene,paint){
   const tau=2*Math.PI,props=[],lights=[]
@@ -45,7 +46,7 @@ export function landmarks(T,scene,paint){
       c.quadraticCurveTo(.49,.13,0,0);c.fillStyle=col;c.fill();c.restore()
     }
     const bridge=n===2||n===6,hot=n===7,grove=n===5
-    const ink=n===10?'#d3b3ff':n===6?'#7cd6d9':'#f7c36b'
+    const ink=n===10?'#ecc88b':n===6?'#7cd6d9':'#f7c36b'
     // Silk runner with woven borders, broken diamond motifs and a weathered nap.
     if([2,3,4,6,8].includes(n)){
       c.save()
@@ -75,7 +76,8 @@ export function landmarks(T,scene,paint){
       }
       c.restore()
     }
-    if(n===9||n===10||n===8){
+    if(n===10)jadeFloor(c,wash,line)
+    if(n===9||n===8){
       c.save()
       const r=n===10?5.24:n===8?3.55:4.43
       wash(0,0,r*1.4,n===8?'#ff7a222f':'#26143b70')
@@ -130,7 +132,7 @@ export function landmarks(T,scene,paint){
     for(const side of [-1,1]){
       const x=side*(bridge?6.52:6.22),z=bridge?-5.55:-4.18-side*.37
       wash(x,z,5,'#0c1529a9',.63)
-      wash(x,z+1.01,2.32,n===9||n===10?'#b68aff88':grove?'#8bffc355':'#ff913566')
+      wash(x,z+1.01,2.32,n===10?'#ffab457d':n===9?'#b68aff88':grove?'#8bffc355':'#ff913566')
       if(!bridge){
         wash(x+side*.75,z+1.31,2.17,'#090c1cda',.53)
         wash(x+side*.38,3.96,3.24,'#101932bb',.65)
@@ -151,7 +153,7 @@ export function landmarks(T,scene,paint){
     for(let i=0;i<480;i++){
       const x=rand()*22-11,y=rand()*14-7
       if(bridge&&Math.abs(y)>5.18||x*x+y*y<14&&rand()<.92)continue
-      const col=(grove?['#cded76','#369377','#8cc955']:n>=9?['#b48ae4','#675793','#d8ceff']:hot?['#fc8c33','#311626','#190e15']:['#bb3722','#eb883e','#662133'])[i%3]
+      const col=(grove?['#cded76','#369377','#8cc955']:n===10?['#527575','#c39453','#fee8a1']:n===9?['#b48ae4','#675793','#d8ceff']:hot?['#fc8c33','#311626','#190e15']:['#bb3722','#eb883e','#662133'])[i%3]
       leaf(x,y,rand()*tau,(grove?.52:.28)*rand()+.06,col+'99')
     }
     if(n===1)snowWash(c)
@@ -188,10 +190,12 @@ export function landmarks(T,scene,paint){
       }
     }
     const cool=n>=9,hot=n===7,grove=n===5,ice=n<=4
-    const stone=cool?0x292341:hot?0x301922:grove?0x163634:0x27354d
-    const gold=0xb67e40,light=cool?0xb890ff:grove?0x95ffc8:0xffb337
+    const stone=n===10?0x142d35:cool?0x292341:hot?0x301922:grove?0x163634:0x27354d
+    const gold=0xb67e40,light=n===10?0xffc465:cool?0xb890ff:grove?0x95ffc8:0xffb337
     const bridge=n===2||n===6
-    if(near){
+    if(n===10){
+      jadeShrine(part,prop,near)
+    }else if(near){
       const autumn=n===3||n===4,temple=n===8||n===10
       const colour=ice?0xbdd2f3:hot?0x633936:grove?0x779d91:0x9a85b2
       if(!grove&&(s<0||temple)){

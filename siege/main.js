@@ -27,6 +27,7 @@ import {arena} from './arena'
 import {enemy} from './enemy'
 import {armory} from './shop'
 import {spirits} from './spirits'
+import {fieldGuide} from './portraits'
 import {circle,effects} from './effects'
 
 const $=id=>document.getElementById(id),canvas=$('game')
@@ -146,6 +147,7 @@ $('ward').onclick=()=>takeBoon('ward')
 $('gust').onclick=()=>takeBoon('gust')
 let checkpoint=0,posts=[]
 const souls=spirits($('hud'),fx,tone,hurt)
+const guide=fieldGuide($)
 const routes=campaign($,index=>{
   checkpoint=index;challenge=launchDuel=-1
   mode='intro';$('start').click()
@@ -169,6 +171,7 @@ function cameraPunch(dir,strength){
   zoomKick=strength;shake=strength
 }
 function clearField(){
+  guide.reset()
   souls.clear()
   bossFx.clear()
   counter=threat=null;combatZoom=1
@@ -228,6 +231,7 @@ Promise.all([bytes,fieldBytes,reaverBytes].map(b=>loader.parseAsync(b.buffer,'')
   ink.outfit(...store.gear)
   $('campaignOpen').disabled=$('lordsOpen').disabled=$('practice').disabled=$('look').disabled=$('shopOpen').disabled=$('start').disabled=false
   function openPreview(){
+    if(!$('fieldGuide').hidden&&location.hash!=='#cast')guide.close()
     if(mode==='inspect'&&!['#seven','#front','#cover','#inspect'].includes(location.hash))inspect(false)
     if(mode==='dojo'&&location.hash!=='#dojo')leaveDojo()
     if(mode!=='intro'&&mode!=='end'&&mode!=='inspect')return
@@ -240,6 +244,7 @@ Promise.all([bytes,fieldBytes,reaverBytes].map(b=>loader.parseAsync(b.buffer,'')
     if(!$('campaign').hidden&&location.hash!=='#campaign')routes.close()
     if(!$('lordBook').hidden&&!['#lords','#east','#raid'].includes(location.hash))closeBook()
     if(location.hash==='#campaign')routes.open()
+    if(location.hash==='#cast')guide.open()
     if(['#lords','#east','#raid'].includes(location.hash))showBook()
   }
   openPreview()
@@ -439,6 +444,7 @@ function deploy(here,count,second){
     bound(f.pos)
     fx.pulse(f.pos,1.2,0x7affdd)
   }
+  guide.contact(foes)
 }
 function placeEnemy(type,id=-1){
     const boss=id>=0, fast=type==='runner',sentry=type==='sentinel'
@@ -757,6 +763,7 @@ function burst(){
   const skill=store.gear[2]
   routeActive=false;energy=0;immune=.96;link=stage=0;goal=target=null
   announce(store.skill,1);sound('cast')
+  guide.unleash(store.skill,skill)
   act(skills[skill],.75)
   if(skill===1){
     const near=closest()
@@ -990,6 +997,7 @@ function skipArrival(){
   return true
 }
 function tick(dt,paintHud=true){
+  guide.tick(dt)
   shake=Math.max(0,shake-dt*1.13)
   zoomKick*=Math.exp(-dt*9)
   if(freeze>0){
@@ -1338,6 +1346,7 @@ combatButton('dash',()=>dash())
 combatButton('burst',burst)
 combatButton('returnCut',returnCut)
 onkeydown=e=>{
+  if(guide.key(e))return
   if(mode==='play'&&(e.code==='Space'||e.code.startsWith('Arrow')))e.preventDefault()
   if(e.repeat)return
   if(e.code==='Escape'){pause();return}
@@ -1451,6 +1460,9 @@ function frame(ms){
         const center=actor.pos.clone().add(V(-1.19,actor.duel.id===3?1.75:actor.duel.id===2?3.25:actor.duel.id===5?2.78:2.02,0))
         const eye=center.clone().add(V(1.36-t*2,(actor.duel.id===3?3.35:1.41)-1.61*t,(actor.duel.id===3?8.35:actor.duel.id>=3?7.4:6.34)-t*1.61))
         if(giant)eye.z+=high?2.65:1.85
+        if(actor.duel.id===5){
+          center.y+=1.03;eye.y+=1.12;eye.z+=2.8
+        }
         camera.position.lerp(eye,1-k);look.lerp(center,1-k)
         hero.visible=k>.45
       }
